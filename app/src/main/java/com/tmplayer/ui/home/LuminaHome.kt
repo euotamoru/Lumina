@@ -70,8 +70,14 @@ private class Seed(
     val tint: Color,
 )
 
-/** What TMDB answered for a seed: the title as it is written here, and its poster. */
-private class Look(val title: String, val year: String, val posterUrl: String?)
+/** What TMDB answered for a seed: the title as it is written here, its poster and its logo. */
+private class Look(
+    val title: String,
+    val year: String,
+    val posterUrl: String?,
+    /** The title's own art, the way the poster writes the name. Null for a title without one. */
+    val logoUrl: String?,
+)
 
 /**
  * The titles the Home is dressed with.
@@ -94,11 +100,12 @@ private val Seeds = listOf(
 /**
  * Lumina's Home: the wordmark and a search, then the highlights.
  *
- * A highlight is a poster shaped card: the artwork sits low and centred in it, over a foot that
- * darkens so the line under the artwork reads, and the line is the work's genre and year. Behind
- * the cards is the current one's own poster, far faded and out of focus, so the page takes the
- * work's colour and changes with it as the pages turn. Nothing else is on this screen yet: the rows
- * below and the bar are the next step.
+ * A highlight is a poster shaped card: the artwork is the card, bleeding to every edge, under a
+ * foot that darkens towards the bottom so the words hold. The words are the title's own art and,
+ * beneath it, its genre and year; a title without art falls back to its name. Behind the cards is
+ * the current one's own poster, far faded and out of focus, so the page takes the work's colour and
+ * changes with it as the pages turn. Nothing else is on this screen yet: the rows below and the bar
+ * are the next step.
  *
  * [rows] and [onPlay] are kept for the wiring that comes after the design; the screen itself draws
  * [Seeds], looked up on TMDB, and a card is not pressable yet.
@@ -134,8 +141,8 @@ fun LuminaHome(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.55f),
-                                0.45f to Color.Black.copy(alpha = 0.82f),
+                                0f to Color.Black.copy(alpha = 0.62f),
+                                0.5f to Color.Black.copy(alpha = 0.86f),
                                 1f to Color.Black,
                             ),
                         ),
@@ -150,7 +157,7 @@ fun LuminaHome(
                 .verticalScroll(rememberScrollState()),
         ) {
             Head(onOpenSearch)
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(34.dp))
 
             HorizontalPager(
                 state = pager,
@@ -161,7 +168,7 @@ fun LuminaHome(
                     HighlightCard(seed, looks.getOrNull(page))
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
             Dots(pager.currentPage, Seeds.size)
 
             Spacer(Modifier.height(40.dp))
@@ -175,7 +182,8 @@ fun LuminaHome(
  *
  * Posters and overviews are turned on first: the lookups are refused while that switch is off, and
  * this screen is not the place to ask the viewer to find it. One at a time rather than all at
- * once, so the first card is dressed before the last has been asked for.
+ * once, so the first card is dressed before the last has been asked for. The title's own art is
+ * asked for after the match, since it is the match that names it.
  */
 @Composable
 private fun rememberLooks(): List<Look?> {
@@ -188,10 +196,12 @@ private fun rememberLooks(): List<Look?> {
             val found = runCatching { online.lookup(MetaQuery(seed.title, seed.year.toIntOrNull())) }
                 .getOrNull() as? MetaResult.Found ?: return@forEachIndexed
             val info = found.info
+            val logo = runCatching { online.logo(info) }.getOrNull()
             looks[index] = Look(
                 title = info.title.ifBlank { seed.title },
                 year = info.year?.toString() ?: seed.year,
                 posterUrl = info.posterUrl,
+                logoUrl = logo,
             )
         }
     }
@@ -232,9 +242,10 @@ private fun Head(onOpenSearch: () -> Unit) {
 }
 
 /**
- * One highlight: a poster shaped card whose artwork sits low and centred, over a foot that darkens
- * towards the bottom so the line under the artwork reads. Under the artwork are the work's title
- * and, beneath it, its genre and year.
+ * One highlight: the poster is the card, edge to edge, under a foot that darkens towards the
+ * bottom so the words hold on any picture. The words are the title's own art, centred and low, and
+ * beneath it its genre and year; until the art arrives, and for a title without one, the name is
+ * written instead.
  *
  * The card is drawn from the seed alone until TMDB answers, and from the answer when it does, so
  * the row is never a row of holes and the words are never invented by the lookup.
@@ -244,33 +255,31 @@ private fun HighlightCard(seed: Seed, look: Look?) {
     Box(
         Modifier
             .fillMaxWidth()
-            .aspectRatio(0.70f)
-            .clip(RoundedCornerShape(18.dp))
+            .aspectRatio(0.68f)
+            .clip(RoundedCornerShape(24.dp))
             .background(seed.tint)
             .clickable { },
     ) {
-        look?.posterUrl?.let { poster ->
+        // The artwork: the whole card, cropped to it.
+        if (look?.posterUrl != null) {
             MetaPicture(
-                poster,
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 14.dp, end = 14.dp, bottom = 68.dp)
-                    .fillMaxWidth()
-                    .aspectRatio(0.67f),
+                look.posterUrl,
+                Modifier.fillMaxSize(),
                 maxWidth = 500,
             )
         }
-        // The foot's shade, so the line below the artwork holds on any picture.
+        // The foot's shade: nothing at the top, black by the words, so they read on any picture.
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(170.dp)
+                .height(230.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.45f to Color.Black.copy(alpha = 0.55f),
-                        1f to Color.Black.copy(alpha = 0.92f),
+                        0.42f to Color.Black.copy(alpha = 0.45f),
+                        0.78f to Color.Black.copy(alpha = 0.85f),
+                        1f to Color.Black,
                     ),
                 ),
         )
@@ -278,20 +287,29 @@ private fun HighlightCard(seed: Seed, look: Look?) {
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                .padding(start = 22.dp, end = 22.dp, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                look?.title ?: seed.title,
-                color = Color.White,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
+            if (look?.logoUrl != null) {
+                // The title as its own artwork, the way the poster writes it.
+                MetaPicture(
+                    look.logoUrl,
+                    Modifier.fillMaxWidth(0.68f).aspectRatio(3f),
+                    maxWidth = 500,
+                )
+            } else {
+                Text(
+                    look?.title ?: seed.title,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             Text(
                 "${seed.genre} · ${look?.year ?: seed.year}",
-                color = Color.White.copy(alpha = 0.72f),
+                color = Color.White.copy(alpha = 0.66f),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -300,7 +318,7 @@ private fun HighlightCard(seed: Seed, look: Look?) {
     }
 }
 
-/** The page indicator: the current page a wide white bar, the rest small dots. */
+/** The page indicator: the current page a short white bar, the rest small dots. */
 @Composable
 private fun Dots(current: Int, count: Int) {
     Row(
@@ -312,11 +330,11 @@ private fun Dots(current: Int, count: Int) {
             val on = page == current
             Box(
                 Modifier
-                    .padding(horizontal = 3.dp)
+                    .padding(horizontal = 4.dp)
                     .height(4.dp)
-                    .width(if (on) 22.dp else 4.dp)
+                    .width(if (on) 16.dp else 4.dp)
                     .clip(CircleShape)
-                    .background(if (on) Color.White else Color.White.copy(alpha = 0.32f)),
+                    .background(if (on) Color.White else Color.White.copy(alpha = 0.30f)),
             )
         }
     }
