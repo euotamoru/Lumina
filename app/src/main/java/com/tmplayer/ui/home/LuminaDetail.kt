@@ -1,6 +1,5 @@
 package com.tmplayer.ui.home
 
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,13 +35,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,7 +87,6 @@ private const val ART_SHARE = 0.86f
 /** How much larger than its frame a picture is drawn, against the hairline of a cut edge. */
 private const val OVERSCAN = 1.06f
 
-private val ART_SHAPE = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
 private val CARD_SHAPE = RoundedCornerShape(14.dp)
 
 /** The size segment of a TMDB image address, whatever size the API asked for. */
@@ -118,6 +116,7 @@ internal fun LuminaDetail(
 ) {
     val online = OnlineMetadata.current
     var info by remember(spec.title) { mutableStateOf<MetaInfo?>(null) }
+    var logo by remember(spec.title) { mutableStateOf<String?>(null) }
     var expanded by remember(spec.title) { mutableStateOf(false) }
     var season by remember(spec.title) { mutableStateOf(1) }
     var episodes by remember(spec.title) { mutableStateOf<List<MetaEpisode>>(emptyList()) }
@@ -128,6 +127,8 @@ internal fun LuminaDetail(
         val found = runCatching { provider.lookup(MetaQuery(spec.title, spec.year.toIntOrNull())) }
             .getOrNull() as? MetaResult.Found ?: return@LaunchedEffect
         info = found.info
+        // The title's own art, which the answer does not carry: it is asked for separately.
+        logo = runCatching { provider.logo(found.info) }.getOrNull()?.let(::fullSize)
     }
 
     // The episodes of the season on show, asked for once that season is the one wanted.
@@ -187,9 +188,9 @@ internal fun LuminaDetail(
                     .padding(start = 16.dp, top = 8.dp),
             )
             // The title's art, at the foot of the picture, centred.
-            if (info?.logoUrl != null) {
+            if (logo != null) {
                 MetaPicture(
-                    fullSize(info.logoUrl),
+                    logo!!,
                     Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 18.dp, start = 40.dp, end = 40.dp)
@@ -214,7 +215,7 @@ internal fun LuminaDetail(
             color = Color.White.copy(alpha = 0.6f),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
             modifier = Modifier.fillMaxWidth().padding(top = 18.dp).padding(horizontal = 26.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(18.dp))
 
@@ -263,7 +264,7 @@ internal fun LuminaDetail(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                if (spec.kind == TitleKind.Show) spec.year else spec.year,
+                spec.year,
                 color = Color.White,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp),
             )
@@ -422,7 +423,7 @@ internal fun LuminaDetail(
             color = Color.White.copy(alpha = 0.35f),
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            textAlign = TextAlign.End,
         )
 
         Spacer(Modifier.height(36.dp))
