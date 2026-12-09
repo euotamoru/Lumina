@@ -33,15 +33,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -50,6 +55,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -164,7 +170,7 @@ private val HEAD_AIR = 44.dp
 private val HEAD_FADE = 96.dp
 
 /** How far the colour of the page carries below the row before it is plain black. */
-private val AMBIENT_TAIL = 30.dp
+private val AMBIENT_TAIL = 110.dp
 
 /** How small a card is drawn at the far side of the row, and how far its light falls. */
 private const val SIDE_SCALE = 0.90f
@@ -209,7 +215,8 @@ private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original
  *
  * The head is fixed: it sits over the page on its own ground, which fades to nothing a little below
  * it, so the rows pass under it while the wordmark and the search stay put. Its ground only comes
- * on once the page has been scrolled away from the top, so the opening is the picture alone.
+ * on once the page has been scrolled away from the top, so the opening is the picture alone. At its
+ * end is the open profile's avatar, and under it the way to change that profile or to leave it.
  *
  * The row is a stair: the card in the middle is drawn whole, and the ones to either side are
  * smaller and dimmer the further they stand from it, so the middle is what the eye lands on. It
@@ -225,6 +232,74 @@ fun LuminaHome(
     rows: List<HomeRow>,
     onOpenSearch: () -> Unit,
     onPlay: (MediaItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { LuminaProfiles.load(context) }
+    val profiles by LuminaProfiles.list.collectAsState()
+    val activeId by LuminaProfiles.active.collectAsState()
+    val open = profiles.firstOrNull { it.id == activeId }
+
+    // The profile page being changed: null is nothing open, and a profile without an id is a new
+    // one. Held here so the picker, the page and the Home are one screen's states.
+    var editing by remember { mutableStateOf<LuminaProfile?>(null) }
+    var creating by remember { mutableStateOf(false) }
+
+    val editTarget = if (creating) null else editing
+    if (creating || editing != null) {
+        ProfileEditScreen(
+            existing = editTarget,
+            canDelete = profiles.size > 1,
+            onSave = { name, color ->
+                val target = editTarget
+                if (target == null) {
+                    val id = LuminaProfiles.add(context, name, color)
+                    if (id != null) LuminaProfiles.setActive(context, id)
+                } else {
+                    LuminaProfiles.update(context, target.id, name, color)
+                }
+                creating = false
+                editing = null
+            },
+            onDelete = {
+                editTarget?.let { LuminaProfiles.remove(context, it.id) }
+                creating = false
+                editing = null
+            },
+            onBack = {
+                creating = false
+                editing = null
+            },
+        )
+        return
+    }
+
+    if (open == null) {
+        ProfilesScreen(
+            profiles = profiles,
+            onPick = { LuminaProfiles.setActive(context, it.id) },
+            onCreate = { creating = true },
+            onEdit = { editing = it },
+        )
+        return
+    }
+
+    Home(
+        profile = open,
+        onEditProfile = { editing = open },
+        onLeave = { LuminaProfiles.setActive(context, null) },
+        onOpenSearch = onOpenSearch,
+        modifier = modifier,
+    )
+}
+
+/** The Home itself, for the profile that is open. */
+@Composable
+private fun Home(
+    profile: LuminaProfile,
+    onEditProfile: () -> Unit,
+    onLeave: () -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val looks = rememberLooks()
@@ -390,7 +465,7 @@ fun LuminaHome(
                 )
                 .windowInsetsPadding(WindowInsets.statusBars),
         )
-        Head(onOpenSearch)
+        Head(profile, onOpenSearch, onEditProfile, onLeave)
     }
 }
 
@@ -456,9 +531,18 @@ private fun rememberRowLooks(items: List<RowSeed>): List<RowLook?> {
     return looks
 }
 
-/** The fixed head: the wordmark at the start, the search and the bell at the end. */
+/**
+ * The fixed head: the wordmark at the start, the search at the end and the open profile's avatar
+ * after it. The avatar holds its own menu: change the profile, or leave it.
+ */
 @Composable
-private fun Head(onOpenSearch: () -> Unit) {
+private fun Head(
+    profile: LuminaProfile,
+    onOpenSearch: () -> Unit,
+    onEditProfile: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -477,9 +561,30 @@ private fun Head(onOpenSearch: () -> Unit) {
         HeadButton(onOpenSearch) {
             Icon(TmIcons.Search, contentDescription = "Buscar", tint = Color.White, modifier = Modifier.size(20.dp))
         }
-        Spacer(Modifier.width(14.dp))
-        HeadButton({}) {
-            Icon(TmIcons.Bell, contentDescription = "Avisos", tint = Color.White, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Box {
+            Box(Modifier.clip(CircleShape).clickable { menu = true }) {
+                Avatar(profile, 34.dp)
+            }
+            DropdownMenu(
+                expanded = menu,
+                onDismissRequest = { menu = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Editar perfil") },
+                    onClick = {
+                        menu = false
+                        onEditProfile()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Sair") },
+                    onClick = {
+                        menu = false
+                        onLeave()
+                    },
+                )
+            }
         }
     }
 }
