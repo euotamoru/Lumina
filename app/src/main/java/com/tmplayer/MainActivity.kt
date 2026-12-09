@@ -1967,7 +1967,7 @@ private fun Root() {
         LaunchedEffect(earlyHome) { if (earlyHome) earlyShown = true }
         val holdForHome = reached && !earlyShown && !setupPending && !gateUp && !(appLock?.onOpen == true && !appUnlocked) && !homeHoldOver && !com.tmplayer.ui.browse.HomeFirstPaint.ready
         com.tmplayer.ui.components.BrandLoaderHandOff(
-            label = if (earlyHome) {
+            label = if (earlyHome|| uiMode) {
                 null
             } else {
                 com.tmplayer.ui.auth.loaderLabel(shownAuth, LocalStrings.current)
@@ -2110,7 +2110,7 @@ private fun Root() {
         }
 
         // The quick tour on its own (CP69): taken from the Tips card on Home, or opened from Settings.
-        if (!setupPending && tourState == SettingsStore.TourState.Pending) {
+       if (!setupPending && !uiMode && tourState == SettingsStore.TourState.Pending) {
             TourOnly(
                 onDone = { scope.launch { val _ = runCatching { settings.markTourDone() } } },
                 onSkip = { scope.launch { val _ = runCatching { settings.markTourSkipped() } } },
