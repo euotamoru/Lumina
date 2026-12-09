@@ -463,9 +463,9 @@ private fun EpisodeCard(episode: MetaEpisode, season: Int, number: Int) {
             .background(Color(0xFF1A1A1A))
             .clickable { },
     ) {
-        if (episode.stillUrl != null) {
+        episode.stillUrl?.let { still ->
             MetaPicture(
-                fullSize(episode.stillUrl),
+                fullSize(still),
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
