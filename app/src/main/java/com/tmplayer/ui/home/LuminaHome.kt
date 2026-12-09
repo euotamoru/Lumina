@@ -3,6 +3,7 @@ package com.tmplayer.ui.home
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -37,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -156,9 +158,13 @@ private const val CAROUSEL_SLIDE_MS = 900
 private val SIDE_ROOM = 40.dp
 private val PAGE_GAP = 10.dp
 
-/** The room the head needs, and the ground it fades out over. */
+/** The room the head needs, the air under it, and the ground it fades out over. */
 private val HEAD_CLEAR = 74.dp
+private val HEAD_AIR = 44.dp
 private val HEAD_FADE = 96.dp
+
+/** How far the colour of the page carries below the row before it is plain black. */
+private val AMBIENT_TAIL = 110.dp
 
 /** How small a card is drawn at the far side of the row, and how far its light falls. */
 private const val SIDE_SCALE = 0.90f
@@ -198,8 +204,12 @@ private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original
  * the current one's own poster, far faded and out of focus, so the page takes the work's colour and
  * changes with it as the pages turn.
  *
+ * That colour belongs to the row alone: it fills the top of the page and runs out to black below
+ * the dots, and everything under it is black ground.
+ *
  * The head is fixed: it sits over the page on its own ground, which fades to nothing a little below
- * it, so the rows pass under it while the wordmark and the search stay put.
+ * it, so the rows pass under it while the wordmark and the search stay put. Its ground only comes
+ * on once the page has been scrolled away from the top, so the opening is the picture alone.
  *
  * The row is a stair: the card in the middle is drawn whole, and the ones to either side are
  * smaller and dimmer the further they stand from it, so the middle is what the eye lands on. It
@@ -235,6 +245,16 @@ fun LuminaHome(
     val filmLooks = rememberRowLooks(Films)
     val seriesLooks = rememberRowLooks(Series)
 
+    val scroll = rememberScrollState()
+    // The head's ground comes on with the first pixel of scrolling and goes at the top again, so
+    // the opening frame is the picture and nothing else.
+    val scrolled by remember { derivedStateOf { scroll.value > 0 } }
+    val headScrim by animateFloatAsState(
+        targetValue = if (scrolled) 1f else 0f,
+        animationSpec = tween(260),
+        label = "headScrim",
+    )
+
     // The page moving on by itself, once it has rested. Keyed on where it settled, so a hand on
     // the row pushes the wait back rather than being overrun by it.
     LaunchedEffect(pager.settledPage) {
@@ -246,64 +266,71 @@ fun LuminaHome(
     }
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
-        // The page's own colour: the current poster, huge, faded and out of focus, over the seed's
-        // tint and under a black wash, so the cards and the words keep their contrast.
-        if (current != null) {
-            Box(Modifier.fillMaxSize().background(current.tint)) {
-                if (ambient != null) {
-                    MetaPicture(
-                        ambient,
-                        Modifier.fillMaxSize().blur(72.dp),
-                        maxWidth = 420,
-                    )
-                }
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.62f),
-                                0.5f to Color.Black.copy(alpha = 0.86f),
-                                1f to Color.Black,
-                            ),
-                        ),
-                )
-            }
-        }
-
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            // The room the fixed head takes, and the gap under it.
-            Spacer(Modifier.height(HEAD_CLEAR).windowInsetsPadding(WindowInsets.statusBars))
-            Spacer(Modifier.height(14.dp))
-
-            HorizontalPager(
-                state = pager,
-                contentPadding = PaddingValues(horizontal = SIDE_ROOM),
-                pageSpacing = PAGE_GAP,
-            ) { page ->
-                val seed = Seeds.getOrNull(page % count)
-                if (seed != null) {
-                    // How far this card stands from the middle, following the finger: 0 in the
-                    // centre, 1 a whole page away. It is what makes the stair, and what makes it
-                    // climb and fall smoothly rather than snap.
-                    val away = ((pager.currentPage - page) + pager.currentPageOffsetFraction)
-                        .absoluteValue
-                        .coerceIn(0f, 1f)
-                    Box(
-                        Modifier.graphicsLayer {
-                            val scale = lerp(1f, SIDE_SCALE, away)
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = lerp(1f, SIDE_ALPHA, away)
-                        },
-                    ) {
-                        HighlightCard(seed, looks.getOrNull(page % count))
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            // The head and the row, on the work's own colour. Everything below this block is
+            // plain black: the colour is the row's, and it ends with the row.
+            Box(Modifier.fillMaxWidth()) {
+                if (current != null) {
+                    Box(Modifier.matchParentSize().background(current.tint)) {
+                        if (ambient != null) {
+                            MetaPicture(
+                                ambient,
+                                Modifier.fillMaxSize().blur(72.dp),
+                                maxWidth = 420,
+                            )
+                        }
+                        // Dark at the top for the head, and to black at the foot of the block.
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Black.copy(alpha = 0.55f),
+                                        0.35f to Color.Black.copy(alpha = 0.72f),
+                                        0.72f to Color.Black.copy(alpha = 0.94f),
+                                        1f to Color.Black,
+                                    ),
+                                ),
+                        )
                     }
                 }
+
+                Column(Modifier.fillMaxWidth()) {
+                    // The room the fixed head takes, and the air under it.
+                    Spacer(Modifier.height(HEAD_CLEAR).windowInsetsPadding(WindowInsets.statusBars))
+                    Spacer(Modifier.height(HEAD_AIR))
+
+                    HorizontalPager(
+                        state = pager,
+                        contentPadding = PaddingValues(horizontal = SIDE_ROOM),
+                        pageSpacing = PAGE_GAP,
+                    ) { page ->
+                        val seed = Seeds.getOrNull(page % count)
+                        if (seed != null) {
+                            // How far this card stands from the middle, following the finger: 0
+                            // in the centre, 1 a whole page away. It is what makes the stair, and
+                            // what makes it climb and fall smoothly rather than snap.
+                            val away = ((pager.currentPage - page) + pager.currentPageOffsetFraction)
+                                .absoluteValue
+                                .coerceIn(0f, 1f)
+                            Box(
+                                Modifier.graphicsLayer {
+                                    val scale = lerp(1f, SIDE_SCALE, away)
+                                    scaleX = scale
+                                    scaleY = scale
+                                    alpha = lerp(1f, SIDE_ALPHA, away)
+                                },
+                            ) {
+                                HighlightCard(seed, looks.getOrNull(page % count))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Dots(at, count)
+                    // The colour running out, past the dots.
+                    Spacer(Modifier.height(AMBIENT_TAIL))
+                }
             }
-            Spacer(Modifier.height(18.dp))
-            Dots(at, count)
-            Spacer(Modifier.height(30.dp))
 
             // Watching: wide cards, the episode under each.
             SectionHeader("Continuar assistindo")
@@ -347,20 +374,20 @@ fun LuminaHome(
             Spacer(Modifier.height(40.dp).windowInsetsPadding(WindowInsets.navigationBars))
         }
 
-        // The head, over the page: its own black ground fading out below it, so the rows pass
-        // under without ever running into the wordmark.
+        // The head's ground, over the page, in step with the scroll: nothing at the top, its
+        // black once the page has moved, so the rows pass under without running into the wordmark.
         Box(
             Modifier
                 .fillMaxWidth()
+                .height(HEAD_FADE)
+                .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.95f),
-                        0.6f to Color.Black.copy(alpha = 0.8f),
+                        0f to Color.Black.copy(alpha = 0.95f * headScrim),
+                        0.6f to Color.Black.copy(alpha = 0.8f * headScrim),
                         1f to Color.Transparent,
                     ),
                 )
-                .height(HEAD_FADE)
-                .align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBars),
         )
         Head(onOpenSearch)
