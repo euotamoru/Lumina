@@ -59,6 +59,7 @@ jobs:
           echo "sdk.dir=$SDK_ROOT" > local.properties
           echo "TG_API_ID=${{ secrets.TG_API_ID }}" >> local.properties
           echo "TG_API_HASH=${{ secrets.TG_API_HASH }}" >> local.properties
+          echo "TMDB_API_KEY=${{ secrets.TMDB_API_KEY }}" >> local.properties
 
       - uses: gradle/actions/setup-gradle@v4
 
