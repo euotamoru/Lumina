@@ -1,5 +1,7 @@
 package com.tmplayer.ui.home
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +94,9 @@ private const val ART_SHARE = 0.86f
 /** How much larger than its frame a picture is drawn, against the hairline of a cut edge. */
 private const val OVERSCAN = 1.06f
 
+/** The head's height, and the ground it darkens over once the page has moved. */
+private val HEAD_HEIGHT = 96.dp
+
 private val CARD_SHAPE = RoundedCornerShape(14.dp)
 
 /** The button's own shape: a soft card, not a pill. */
@@ -102,10 +108,13 @@ private val TmdbSize = Regex("/t/p/[^/]+/")
 private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original/")
 
 /**
- * The page's ground, from the work's own colour: the artwork's colour taken most of the way to
- * black, so the picture can run out into it and the words keep their contrast.
+ * The page's ground, from the work's own colour.
+ *
+ * The artwork's colour, lifted a little so it reads as a colour at all: the picture runs out into
+ * it, the head darkens over it, and the page ends in black under it. A page that faded to black
+ * instead cut the picture off from everything below it.
  */
-private fun groundOf(tint: Color): Color = lerp(tint, Color.Black, 0.84f)
+private fun groundOf(tint: Color): Color = lerp(tint, Color.White, 0.10f)
 
 /**
  * One title's page.
@@ -115,8 +124,11 @@ private fun groundOf(tint: Color): Color = lerp(tint, Color.Black, 0.84f)
  * work: the genres, the way to play it, the year and the rating, the synopsis and, for a show, its
  * seasons and episodes.
  *
- * A film offers Play; a show does not, because a show is watched by its episodes and those are
- * what is pressed. Both offer the list.
+ * The way in is one card for every title: Play for a film, and for a show that has been started,
+ * the place it stopped. A show never started plays its first episode.
+ *
+ * The head is fixed, as on the Home, and holds the way back, the title's art and the way to the
+ * list. Its ground only comes on once the page has been scrolled away from the top.
  *
  * [onBack] closes the page. [onOpenRelated] swaps it for another title, which is what the row at
  * the foot is for.
@@ -156,279 +168,321 @@ internal fun LuminaDetail(
     val art = info?.backdropUrl?.let(::fullSize) ?: info?.posterUrl?.let(::fullSize)
     val ground = groundOf(spec.tint)
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(ground)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        // The artwork, the way back over it, and the title's own art at its foot. The box cuts its
-        // own edge, so the picture's overscan never shows below it, and the fade ends on the very
-        // colour the page is drawn on, so there is no seam between the two.
+    // A show whose card carries an episode has been started: the card says where to go back to.
+    val resuming = if (spec.kind == TitleKind.Show && spec.line.startsWith("T")) {
+        spec.line.substringBefore(" •")
+    } else {
+        null
+    }
+
+    val scroll = rememberScrollState()
+    val scrolled by remember { derivedStateOf { scroll.value > 0 } }
+    val headScrim by animateFloatAsState(
+        targetValue = if (scrolled) 1f else 0f,
+        animationSpec = tween(260),
+        label = "headScrim",
+    )
+
+    Box(Modifier.fillMaxSize().background(ground)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(0f to ground, 0.4f to ground, 1f to Color.Black))
+                .verticalScroll(scroll),
+        ) {
+            // The artwork. The box cuts its own edge, so the picture's overscan never shows below
+            // it, and the fade ends on the very colour the page is drawn on.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(ART_SHARE)
+                    .graphicsLayer { clip = true }
+                    .background(spec.tint),
+            ) {
+                if (art != null) {
+                    MetaPicture(
+                        art,
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = OVERSCAN
+                                scaleY = OVERSCAN
+                            },
+                        maxWidth = 1080,
+                    )
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.45f),
+                                0.28f to Color.Transparent,
+                                0.55f to ground.copy(alpha = 0.3f),
+                                0.75f to ground.copy(alpha = 0.78f),
+                                0.9f to ground,
+                                1f to ground,
+                            ),
+                        ),
+                )
+                // The title's art, at the foot of the picture, centred.
+                if (logo != null) {
+                    MetaPicture(
+                        logo!!,
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 18.dp, start = 40.dp, end = 40.dp)
+                            .fillMaxWidth(0.62f)
+                            .aspectRatio(3f),
+                        maxWidth = 900,
+                        contentScale = ContentScale.Fit,
+                    )
+                } else {
+                    Text(
+                        spec.title,
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 26.dp, vertical = 20.dp),
+                    )
+                }
+            }
+
+            // The genres.
+            Text(
+                spec.genres,
+                color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp).padding(horizontal = 26.dp),
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(18.dp))
+
+            // The way in.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp)
+                    .height(54.dp)
+                    .clip(BUTTON_SHAPE)
+                    .background(Color.White.copy(alpha = 0.9f))
+                    .clickable { },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlayGlyph()
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    if (resuming != null) "Continuar assistindo" else "Assistir",
+                    color = Color.Black,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+
+            // The year, the length, the certificate and the rating.
+            Row(
+                Modifier.padding(horizontal = 26.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    spec.year,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp),
+                )
+                spec.runtime?.let { length ->
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        length,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp),
+                    )
+                }
+                spec.cert?.let { cert ->
+                    Spacer(Modifier.width(12.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            cert,
+                            color = Color.White.copy(alpha = 0.85f),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                        )
+                    }
+                }
+                spec.imdb?.let { rating ->
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        "IMDb",
+                        color = Color.White.copy(alpha = 0.55f),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        rating,
+                        color = Tone.accent,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+
+            // The synopsis, cut short until it is asked for whole.
+            val overview = info?.overview.orEmpty()
+            if (overview.isNotEmpty()) {
+                Text(
+                    overview,
+                    color = Color.White.copy(alpha = 0.88f),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                    maxLines = if (expanded) Int.MAX_VALUE else 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 26.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    Modifier.padding(horizontal = 26.dp).clickable { expanded = !expanded },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (expanded) "Mostrar menos" else "Mostrar mais",
+                        color = Color.White.copy(alpha = 0.6f),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        if (expanded) "▴" else "▾",
+                        color = Color.White.copy(alpha = 0.6f),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+
+            // The seasons, and the episodes of the one on show. The season on show is a white
+            // chip; the others are words alone.
+            if (spec.kind == TitleKind.Show && spec.seasons > 0) {
+                Text(
+                    "Temporadas",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 21.sp),
+                    modifier = Modifier.padding(horizontal = 22.dp),
+                )
+                Spacer(Modifier.height(14.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 22.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    itemsIndexed((1..spec.seasons).toList()) { _, number ->
+                        val on = number == season
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (on) Color(0xFFEDEDED) else Color.Transparent)
+                                .clickable { season = number }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                "Temporada $number",
+                                color = if (on) Color.Black else Color.White.copy(alpha = 0.75f),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontSize = 14.sp,
+                                ),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 22.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    itemsIndexed(episodes) { index, episode ->
+                        EpisodeCard(episode, season, index + 1)
+                    }
+                }
+                Spacer(Modifier.height(30.dp))
+            }
+
+            // The other titles.
+            if (related.isNotEmpty()) {
+                Text(
+                    "Mais como este",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 21.sp),
+                    modifier = Modifier.padding(horizontal = 22.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 22.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    itemsIndexed(related) { _, other ->
+                        RelatedCard(other, onClick = { onOpenRelated(other) })
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+            }
+
+            Text(
+                "Com dados do TMDB",
+                color = Color.White.copy(alpha = 0.4f),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+                textAlign = TextAlign.End,
+            )
+
+            Spacer(Modifier.height(36.dp))
+            Spacer(Modifier.height(36.dp).windowInsetsPadding(WindowInsets.navigationBars))
+        }
+
+        // The head: the way back, the title's art and the list, over a ground that only comes on
+        // once the page has been scrolled away from the top.
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(ART_SHARE)
-                .graphicsLayer { clip = true }
-                .background(spec.tint),
-        ) {
-            if (art != null) {
-                MetaPicture(
-                    art,
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = OVERSCAN
-                            scaleY = OVERSCAN
-                        },
-                    maxWidth = 1080,
-                )
-            }
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.45f),
-                            0.28f to Color.Transparent,
-                            0.55f to ground.copy(alpha = 0.3f),
-                            0.75f to ground.copy(alpha = 0.78f),
-                            0.9f to ground,
-                            1f to ground,
-                        ),
+                .height(HEAD_HEIGHT)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        0f to ground.copy(alpha = 0.98f * headScrim),
+                        0.65f to ground.copy(alpha = 0.9f * headScrim),
+                        1f to Color.Transparent,
                     ),
-            )
-            BackButton(
-                onBack,
-                Modifier
-                    .align(Alignment.TopStart)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(start = 14.dp, top = 4.dp),
-            )
-            // The title's art, at the foot of the picture, centred.
+                )
+                .windowInsetsPadding(WindowInsets.statusBars),
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BackButton(onBack)
+            Spacer(Modifier.weight(1f))
             if (logo != null) {
                 MetaPicture(
                     logo!!,
                     Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 18.dp, start = 40.dp, end = 40.dp)
-                        .fillMaxWidth(0.62f)
-                        .aspectRatio(3f),
-                    maxWidth = 900,
+                        .height(26.dp)
+                        .width(120.dp)
+                        .graphicsLayer { alpha = headScrim },
+                    maxWidth = 400,
                     contentScale = ContentScale.Fit,
                 )
-            } else {
-                Text(
-                    spec.title,
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 26.dp, vertical = 20.dp),
-                )
             }
-        }
-
-        // The genres.
-        Text(
-            spec.genres,
-            color = Color.White.copy(alpha = 0.6f),
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp).padding(horizontal = 26.dp),
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(18.dp))
-
-        // The way in: Play for a film, and the list for both.
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (spec.kind == TitleKind.Film) {
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .height(54.dp)
-                        .clip(BUTTON_SHAPE)
-                        .background(Color.White.copy(alpha = 0.9f))
-                        .clickable { },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PlayGlyph()
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        "Assistir",
-                        color = Color.Black,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-            }
+            Spacer(Modifier.weight(1f))
             Box(
-                Modifier
-                    .size(54.dp)
-                    .clip(BUTTON_SHAPE)
-                    .background(Color.White.copy(alpha = 0.16f))
-                    .clickable { },
+                Modifier.size(44.dp).clickable { },
                 contentAlignment = Alignment.Center,
             ) {
                 PlusGlyph()
             }
         }
-        Spacer(Modifier.height(24.dp))
-
-        // The year, the length, the certificate and the rating.
-        Row(
-            Modifier.padding(horizontal = 26.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                spec.year,
-                color = Color.White,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp),
-            )
-            spec.runtime?.let { length ->
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    length,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp),
-                )
-            }
-            spec.cert?.let { cert ->
-                Spacer(Modifier.width(12.dp))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        cert,
-                        color = Color.White.copy(alpha = 0.8f),
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                    )
-                }
-            }
-            spec.imdb?.let { rating ->
-                Spacer(Modifier.width(14.dp))
-                Text(
-                    "IMDb",
-                    color = Color.White.copy(alpha = 0.55f),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    rating,
-                    color = Tone.accent,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
-                )
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-
-        // The synopsis, cut short until it is asked for whole.
-        val overview = info?.overview.orEmpty()
-        if (overview.isNotEmpty()) {
-            Text(
-                overview,
-                color = Color.White.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 22.sp),
-                maxLines = if (expanded) Int.MAX_VALUE else 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 26.dp),
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(
-                Modifier.padding(horizontal = 26.dp).clickable { expanded = !expanded },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    if (expanded) "Mostrar menos" else "Mostrar mais",
-                    color = Color.White.copy(alpha = 0.55f),
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    if (expanded) "▴" else "▾",
-                    color = Color.White.copy(alpha = 0.55f),
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
-                )
-            }
-        }
-        Spacer(Modifier.height(28.dp))
-
-        // The seasons, and the episodes of the one on show.
-        if (spec.kind == TitleKind.Show && spec.seasons > 0) {
-            Text(
-                "Temporadas",
-                color = Color.White,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 21.sp),
-                modifier = Modifier.padding(horizontal = 22.dp),
-            )
-            Spacer(Modifier.height(14.dp))
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 22.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                itemsIndexed((1..spec.seasons).toList()) { _, number ->
-                    val on = number == season
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (on) Color.White.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.10f))
-                            .clickable { season = number }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    ) {
-                        Text(
-                            "Temporada $number",
-                            color = if (on) Color.Black else Color.White.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium, fontSize = 14.sp),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 22.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                itemsIndexed(episodes) { index, episode ->
-                    EpisodeCard(episode, season, index + 1)
-                }
-            }
-            Spacer(Modifier.height(30.dp))
-        }
-
-        // The other titles.
-        if (related.isNotEmpty()) {
-            Text(
-                "Mais como este",
-                color = Color.White,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 21.sp),
-                modifier = Modifier.padding(horizontal = 22.dp),
-            )
-            Spacer(Modifier.height(16.dp))
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 22.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                itemsIndexed(related) { _, other ->
-                    RelatedCard(other, onClick = { onOpenRelated(other) })
-                }
-            }
-            Spacer(Modifier.height(22.dp))
-        }
-
-        Text(
-            "Com dados do TMDB",
-            color = Color.White.copy(alpha = 0.35f),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-            textAlign = TextAlign.End,
-        )
-
-        Spacer(Modifier.height(36.dp))
-        Spacer(Modifier.height(36.dp).windowInsetsPadding(WindowInsets.navigationBars))
     }
 }
 
@@ -452,8 +506,8 @@ private fun PlayGlyph() {
 /** The list mark: two rounded strokes crossing at the middle of their box. */
 @Composable
 private fun PlusGlyph() {
-    Canvas(Modifier.size(17.dp)) {
-        val stroke = 2.6.dp.toPx()
+    Canvas(Modifier.size(19.dp)) {
+        val stroke = 2.4.dp.toPx()
         drawLine(
             Color.White,
             Offset(size.width / 2f, 0f),
@@ -473,9 +527,9 @@ private fun PlusGlyph() {
 
 /** The way back: a plain chevron, as the reference draws it, with room around it to be pressed. */
 @Composable
-private fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
+private fun BackButton(onBack: () -> Unit) {
     Box(
-        modifier.size(44.dp).clickable(onClick = onBack),
+        Modifier.size(44.dp).clickable(onClick = onBack),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(22.dp)) {
@@ -568,7 +622,7 @@ private fun EpisodeCard(episode: MetaEpisode, season: Int, number: Int) {
                 Spacer(Modifier.height(3.dp))
                 Text(
                     episode.overview,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = Color.White.copy(alpha = 0.72f),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -642,7 +696,7 @@ private fun RelatedCard(spec: Spec, onClick: () -> Unit) {
         Spacer(Modifier.height(2.dp))
         Text(
             spec.year,
-            color = Color.White.copy(alpha = 0.45f),
+            color = Color.White.copy(alpha = 0.5f),
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
         )
     }
