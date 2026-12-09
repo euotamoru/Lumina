@@ -97,6 +97,18 @@ private val Seeds = listOf(
     Seed("Sicario", "2015", "Suspense", Color(0xFF241C22)),
 )
 
+/** The size segment of a TMDB image address, whatever size the API asked for. */
+private val TmdbSize = Regex("/t/p/[^/]+/")
+
+/**
+ * The same address at the largest size TMDB holds.
+ *
+ * The API hands out posters and logos at a thumbnail's width, which a phone screen then stretches
+ * and softens. The address names its own size, so it is the address that is changed, not the
+ * picture: the same art, at the resolution it was uploaded in.
+ */
+private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original/")
+
 /**
  * Lumina's Home: the wordmark and a search, then the highlights.
  *
@@ -183,7 +195,8 @@ fun LuminaHome(
  * Posters and overviews are turned on first: the lookups are refused while that switch is off, and
  * this screen is not the place to ask the viewer to find it. One at a time rather than all at
  * once, so the first card is dressed before the last has been asked for. The title's own art is
- * asked for after the match, since it is the match that names it.
+ * asked for after the match, since it is the match that names it. Both pictures are taken at full
+ * size: a poster drawn a card wide on a phone is a large picture, and the API's thumbnails are not.
  */
 @Composable
 private fun rememberLooks(): List<Look?> {
@@ -200,8 +213,8 @@ private fun rememberLooks(): List<Look?> {
             looks[index] = Look(
                 title = info.title.ifBlank { seed.title },
                 year = info.year?.toString() ?: seed.year,
-                posterUrl = info.posterUrl,
-                logoUrl = logo,
+                posterUrl = info.posterUrl?.let(::fullSize),
+                logoUrl = logo?.let(::fullSize),
             )
         }
     }
@@ -265,7 +278,7 @@ private fun HighlightCard(seed: Seed, look: Look?) {
             MetaPicture(
                 look.posterUrl,
                 Modifier.fillMaxSize(),
-                maxWidth = 500,
+                maxWidth = 1080,
             )
         }
         // The foot's shade: nothing at the top, black by the words, so they read on any picture.
@@ -291,11 +304,13 @@ private fun HighlightCard(seed: Seed, look: Look?) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (look?.logoUrl != null) {
-                // The title as its own artwork, the way the poster writes it.
+                // The title as its own artwork, the way the poster writes it. Fitted, never
+                // cropped: a logo cut at its edges reads as a typo.
                 MetaPicture(
                     look.logoUrl,
-                    Modifier.fillMaxWidth(0.68f).aspectRatio(3f),
-                    maxWidth = 500,
+                    Modifier.fillMaxWidth(0.72f).aspectRatio(3.4f),
+                    maxWidth = 900,
+                    contentScale = ContentScale.Fit,
                 )
             } else {
                 Text(
