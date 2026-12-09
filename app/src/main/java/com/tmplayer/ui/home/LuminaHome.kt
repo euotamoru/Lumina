@@ -170,7 +170,7 @@ private val HEAD_AIR = 44.dp
 private val HEAD_FADE = 96.dp
 
 /** How far the colour of the page carries below the row before it is plain black. */
-private val AMBIENT_TAIL = 110.dp
+private val AMBIENT_TAIL = 30.dp
 
 /** How small a card is drawn at the far side of the row, and how far its light falls. */
 private const val SIDE_SCALE = 0.90f
