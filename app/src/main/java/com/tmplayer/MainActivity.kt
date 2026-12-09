@@ -120,6 +120,7 @@ import com.tmplayer.ui.browse.TouchNavHost
 import com.tmplayer.ui.browse.TouchPage
 import com.tmplayer.ui.browse.TouchRoutes
 import com.tmplayer.ui.browse.LocalTouchPageKey
+import com.tmplayer.ui.home.LuminaHome
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -2435,6 +2436,18 @@ private fun Root() {
         val screens: @Composable (Screen) -> Unit = screens@{ current ->
         when (current) {
             is Screen.Chats -> {
+                // Lumina's Home is the first tab: the shell's own screen, in place of the browser's
+                // Home pane. Everything else on this branch is the browser as it was.
+                if (pickedTab == null || pickedTab.isHome) {
+                    LuminaHome(
+                        rows = homeRows.value,
+                        onOpenSearch = {
+                            pickedTabKey = BrowseSection.encode(BrowseSection.of(BrowseTab.Chats))
+                            touchChrome.searchAsked = true
+                        },
+                        onPlay = { item -> play(item, chatTitle = CopyHandoff.chatTitleOf(item).orEmpty()) },
+                    )
+                } else {
                 BrowseScreen(
                     // Held on its own loading state until the jump has been decided, so the
                     // launch looks like one screen loading rather than two screens fighting.
@@ -2574,6 +2587,7 @@ private fun Root() {
                     namedLists = namedLists,
                     listsStore = watchedStore.lists,
                 )
+                }
             }
 
             is Screen.Media -> {
