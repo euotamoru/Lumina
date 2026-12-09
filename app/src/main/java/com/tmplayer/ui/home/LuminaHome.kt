@@ -109,9 +109,16 @@ private const val CAROUSEL_REST_MS = 4_500L
 /** How long the page takes to slide over: long enough to read as a movement, not as a jump. */
 private const val CAROUSEL_SLIDE_MS = 900
 
+/** The room the row keeps at either edge, and between two cards: what a neighbour shows in. */
+private val SIDE_ROOM = 40.dp
+private val PAGE_GAP = 10.dp
+
 /** How small a card is drawn at the far side of the row, and how far its light falls. */
-private const val SIDE_SCALE = 0.84f
-private const val SIDE_ALPHA = 0.62f
+private const val SIDE_SCALE = 0.90f
+private const val SIDE_ALPHA = 0.70f
+
+/** The card's corner, and how much larger than its card a poster is drawn. */
+private val CARD_SHAPE = RoundedCornerShape(24.dp)
 
 /**
  * How much larger than its card a poster is drawn.
@@ -120,7 +127,7 @@ private const val SIDE_ALPHA = 0.62f
  * own colour shows along the curve as a hairline. Drawn a little over, the poster's edge falls
  * outside the cut and the seam with it.
  */
-private const val POSTER_OVERSCAN = 1.05f
+private const val POSTER_OVERSCAN = 1.06f
 
 /** The size segment of a TMDB image address, whatever size the API asked for. */
 private val TmdbSize = Regex("/t/p/[^/]+/")
@@ -221,8 +228,8 @@ fun LuminaHome(
 
             HorizontalPager(
                 state = pager,
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                pageSpacing = 12.dp,
+                contentPadding = PaddingValues(horizontal = SIDE_ROOM),
+                pageSpacing = PAGE_GAP,
             ) { page ->
                 val seed = Seeds.getOrNull(page % count)
                 if (seed != null) {
@@ -335,6 +342,9 @@ private fun Head(onOpenSearch: () -> Unit) {
  *
  * The card is drawn from the seed alone until TMDB answers, and from the answer when it does, so
  * the row is never a row of holes and the words are never invented by the lookup.
+ *
+ * Its shape is cut in the card's own layer rather than with a clip on the modifier: a layer cuts
+ * on the drawing itself, and the hairline a clipped edge leaves along the curve goes with it.
  */
 @Composable
 private fun HighlightCard(seed: Seed, look: Look?) {
@@ -342,7 +352,10 @@ private fun HighlightCard(seed: Seed, look: Look?) {
         Modifier
             .fillMaxWidth()
             .aspectRatio(0.68f)
-            .clip(RoundedCornerShape(24.dp))
+            .graphicsLayer {
+                shape = CARD_SHAPE
+                clip = true
+            }
             .background(seed.tint)
             .clickable { },
     ) {
