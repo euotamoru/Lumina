@@ -88,11 +88,13 @@ internal class Spec(
     val seasons: Int = 0,
 )
 
-/** How much of the page the artwork takes, before it runs out into the ground. */
-private const val ART_SHARE = 0.86f
-
-/** How much larger than its frame a picture is drawn, against the hairline of a cut edge. */
-private const val OVERSCAN = 1.06f
+/**
+ * How much of the page the head block takes.
+ *
+ * It carries the artwork and, under it, the genres and the way in: both live inside the block so
+ * the picture's fade and the page's ground meet nowhere, and no seam is drawn between them.
+ */
+private const val HEAD_SHARE = 0.70f
 
 /** The head's height, and the ground it darkens over once the page has moved. */
 private val HEAD_HEIGHT = 96.dp
@@ -111,8 +113,8 @@ private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original
  * The page's ground, from the work's own colour.
  *
  * The artwork's colour, lifted a little so it reads as a colour at all: the picture runs out into
- * it, the head darkens over it, and the page ends in black under it. A page that faded to black
- * instead cut the picture off from everything below it.
+ * it, the head darkens over it, and the page ends in black far below. A page that faded to black
+ * instead cut the picture off from everything under it.
  */
 private fun groundOf(tint: Color): Color = lerp(tint, Color.White, 0.10f)
 
@@ -120,12 +122,12 @@ private fun groundOf(tint: Color): Color = lerp(tint, Color.White, 0.10f)
  * One title's page.
  *
  * The artwork takes the head and runs out, in its own colour, into the ground the page is drawn
- * on; the title's own art sits at the foot of it. The page goes on with what is known about the
- * work: the genres, the way to play it, the year and the rating, the synopsis and, for a show, its
- * seasons and episodes.
+ * on. The title's own art sits at the foot of it, with the genres and the way in under it, all
+ * inside the same block. The page goes on with what is known about the work: the year and the
+ * rating, the synopsis and, for a show, its seasons and episodes.
  *
  * The way in is one card for every title: Play for a film, and for a show that has been started,
- * the place it stopped. A show never started plays its first episode.
+ * the place it stopped.
  *
  * The head is fixed, as on the Home, and holds the way back, the title's art and the way to the
  * list. Its ground only comes on once the page has been scrolled away from the top.
@@ -190,24 +192,18 @@ internal fun LuminaDetail(
                 .background(Brush.verticalGradient(0f to ground, 0.4f to ground, 1f to Color.Black))
                 .verticalScroll(scroll),
         ) {
-            // The artwork. The box cuts its own edge, so the picture's overscan never shows below
-            // it, and the fade ends on the very colour the page is drawn on.
+            // The artwork, and under it the genres and the way in, all in one block: the fade ends
+            // on the page's own colour, and there is no edge for a seam to sit on.
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .aspectRatio(ART_SHARE)
-                    .graphicsLayer { clip = true }
+                    .aspectRatio(HEAD_SHARE)
                     .background(spec.tint),
             ) {
                 if (art != null) {
                     MetaPicture(
                         art,
-                        Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = OVERSCAN
-                                scaleY = OVERSCAN
-                            },
+                        Modifier.fillMaxSize(),
                         maxWidth = 1080,
                     )
                 }
@@ -217,71 +213,77 @@ internal fun LuminaDetail(
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Black.copy(alpha = 0.45f),
-                                0.28f to Color.Transparent,
-                                0.55f to ground.copy(alpha = 0.3f),
-                                0.75f to ground.copy(alpha = 0.78f),
+                                0.3f to Color.Transparent,
+                                0.52f to ground.copy(alpha = 0.22f),
+                                0.68f to ground.copy(alpha = 0.62f),
+                                0.82f to ground.copy(alpha = 0.95f),
                                 0.9f to ground,
                                 1f to ground,
                             ),
                         ),
                 )
-                // The title's art, at the foot of the picture, centred.
-                if (logo != null) {
-                    MetaPicture(
-                        logo!!,
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 18.dp, start = 40.dp, end = 40.dp)
-                            .fillMaxWidth(0.62f)
-                            .aspectRatio(3f),
-                        maxWidth = 900,
-                        contentScale = ContentScale.Fit,
-                    )
-                } else {
+
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(bottom = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // The title's art.
+                    if (logo != null) {
+                        MetaPicture(
+                            logo!!,
+                            Modifier
+                                .padding(horizontal = 60.dp)
+                                .fillMaxWidth()
+                                .aspectRatio(3f),
+                            maxWidth = 900,
+                            contentScale = ContentScale.Fit,
+                        )
+                    } else {
+                        Text(
+                            spec.title,
+                            color = Color.White,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 30.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
                     Text(
-                        spec.title,
-                        color = Color.White,
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 26.dp, vertical = 20.dp),
+                        spec.genres,
+                        color = Color.White.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 26.dp),
                     )
+                    Spacer(Modifier.height(18.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 22.dp)
+                            .height(54.dp)
+                            .clip(BUTTON_SHAPE)
+                            .background(Color.White.copy(alpha = 0.9f))
+                            .clickable { },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PlayGlyph()
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            if (resuming != null) "Continuar assistindo" else "Assistir",
+                            color = Color.Black,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
+                        )
+                    }
                 }
             }
 
-            // The genres.
-            Text(
-                spec.genres,
-                color = Color.White.copy(alpha = 0.7f),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                modifier = Modifier.fillMaxWidth().padding(top = 14.dp).padding(horizontal = 26.dp),
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(18.dp))
-
-            // The way in.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp)
-                    .height(54.dp)
-                    .clip(BUTTON_SHAPE)
-                    .background(Color.White.copy(alpha = 0.9f))
-                    .clickable { },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PlayGlyph()
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    if (resuming != null) "Continuar assistindo" else "Assistir",
-                    color = Color.Black,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-                )
-            }
-            Spacer(Modifier.height(24.dp))
-
             // The year, the length, the certificate and the rating.
             Row(
-                Modifier.padding(horizontal = 26.dp),
+                Modifier.padding(top = 22.dp).padding(horizontal = 26.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -438,8 +440,7 @@ internal fun LuminaDetail(
             Spacer(Modifier.height(36.dp).windowInsetsPadding(WindowInsets.navigationBars))
         }
 
-        // The head: the way back, the title's art and the list, over a ground that only comes on
-        // once the page has been scrolled away from the top.
+        // The head's ground: nothing at the top, its black once the page has moved.
         Box(
             Modifier
                 .fillMaxWidth()
@@ -454,6 +455,7 @@ internal fun LuminaDetail(
                 )
                 .windowInsetsPadding(WindowInsets.statusBars),
         )
+        // The head itself: the way back, the title's art and the list.
         Row(
             Modifier
                 .fillMaxWidth()
@@ -575,8 +577,8 @@ private fun EpisodeCard(episode: MetaEpisode, season: Int, number: Int) {
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = OVERSCAN
-                        scaleY = OVERSCAN
+                        scaleX = 1.06f
+                        scaleY = 1.06f
                     },
                 maxWidth = 780,
             )
@@ -678,8 +680,8 @@ private fun RelatedCard(spec: Spec, onClick: () -> Unit) {
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            scaleX = OVERSCAN
-                            scaleY = OVERSCAN
+                            scaleX = 1.06f
+                            scaleY = 1.06f
                         },
                     maxWidth = 500,
                 )
