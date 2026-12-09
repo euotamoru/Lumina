@@ -9,6 +9,10 @@ concurrency:
   group: lumina-apk-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -22,14 +26,28 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Licences and platform
+      - name: SDK components
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager --install "platforms;android-37" || true
-          sdkmanager --install "build-tools;37.0.0" || sdkmanager --install "build-tools;36.0.0" || true
+          if [ ! -d "$ANDROID_HOME/cmdline-tools" ]; then
+            mkdir -p "$HOME/sdk/cmdline-tools"
+            cd "$HOME/sdk/cmdline-tools"
+            curl -sSLo tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+            unzip -q tools.zip
+            mv cmdline-tools latest
+            echo "ANDROID_HOME=$HOME/sdk" >> "$GITHUB_ENV"
+            echo "ANDROID_SDK_ROOT=$HOME/sdk" >> "$GITHUB_ENV"
+            echo "SDK_ROOT=$HOME/sdk" >> "$GITHUB_ENV"
+          else
+            echo "SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install platform and build tools
+        run: |
+          SDKM="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" --install "platforms;android-37" || true
+          "$SDKM" --install "build-tools;37.0.0" || "$SDKM" --install "build-tools;36.0.0" || true
+          ls "$SDK_ROOT/platforms"
 
       - name: Secrets present
         run: |
@@ -38,7 +56,7 @@ jobs:
 
       - name: local.properties
         run: |
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          echo "sdk.dir=$SDK_ROOT" > local.properties
           echo "TG_API_ID=${{ secrets.TG_API_ID }}" >> local.properties
           echo "TG_API_HASH=${{ secrets.TG_API_HASH }}" >> local.properties
 
