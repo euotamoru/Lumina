@@ -1,5 +1,7 @@
 package com.tmplayer.ui.home
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,6 +56,7 @@ import com.tmplayer.online.OnlineMetadata
 import com.tmplayer.ui.icons.TmIcons
 import com.tmplayer.ui.online.MetaPicture
 import com.tmplayer.ui.theme.Tone
+import kotlinx.coroutines.delay
 
 /**
  * One title the Home is dressed with, before TMDB has answered for it.
@@ -92,10 +95,13 @@ private val Seeds = listOf(
     Seed("Interstellar", "2014", "Aventura", Color(0xFF1B2430)),
     Seed("The Batman", "2022", "Ação", Color(0xFF301A1A)),
     Seed("Blade Runner 2049", "2017", "Ficção científica", Color(0xFF2A2113)),
-    Seed("Mad Max: Fury Road", "2015", "Ação", Color(0xFF3A2213)),
-    Seed("Arrival", "2016", "Drama", Color(0xFF1F2A2C)),
-    Seed("Sicario", "2015", "Suspense", Color(0xFF241C22)),
 )
+
+/** How long a page rests in the middle before the next one comes to take its place. */
+private const val CAROUSEL_REST_MS = 4_500L
+
+/** How long the page takes to slide over: long enough to read as a movement, not as a jump. */
+private const val CAROUSEL_SLIDE_MS = 900
 
 /** The size segment of a TMDB image address, whatever size the API asked for. */
 private val TmdbSize = Regex("/t/p/[^/]+/")
@@ -119,6 +125,10 @@ private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original
  * changes with it as the pages turn. Nothing else is on this screen yet: the rows below and the bar
  * are the next step.
  *
+ * The row opens on its middle title and the pages are counted without end, so the card to either
+ * side always comes to the middle and the last one hands over to the first. It moves on by itself
+ * after [CAROUSEL_REST_MS], and a hand on it starts that wait again.
+ *
  * [rows] and [onPlay] are kept for the wiring that comes after the design; the screen itself draws
  * [Seeds], looked up on TMDB, and a card is not pressable yet.
  */
@@ -130,11 +140,28 @@ fun LuminaHome(
     modifier: Modifier = Modifier,
 ) {
     val looks = rememberLooks()
-    val pager = rememberPagerState(pageCount = { Seeds.size })
-    val current = Seeds.getOrNull(pager.currentPage)
-    val currentLook = looks.getOrNull(pager.currentPage)
+    val count = Seeds.size
+    // A page count without end, opened in the middle so there is a card on either side from the
+    // first frame and the row never runs out at its ends.
+    val pager = rememberPagerState(
+        initialPage = endlessStart(count),
+        pageCount = { Int.MAX_VALUE },
+    )
+    val at = pager.currentPage % count
+    val current = Seeds.getOrNull(at)
+    val currentLook = looks.getOrNull(at)
     // The page's own picture: the poster once there is one, and never a hole before it.
     val ambient = currentLook?.posterUrl
+
+    // The page moving on by itself, once it has rested. Keyed on where it settled, so a hand on
+    // the row pushes the wait back rather than being overrun by it.
+    LaunchedEffect(pager.settledPage) {
+        delay(CAROUSEL_REST_MS)
+        pager.animateScrollToPage(
+            pager.currentPage + 1,
+            animationSpec = tween(CAROUSEL_SLIDE_MS, easing = FastOutSlowInEasing),
+        )
+    }
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
         // The page's own colour: the current poster, huge, faded and out of focus, over the seed's
@@ -176,17 +203,26 @@ fun LuminaHome(
                 contentPadding = PaddingValues(horizontal = 26.dp),
                 pageSpacing = 12.dp,
             ) { page ->
-                Seeds.getOrNull(page)?.let { seed ->
-                    HighlightCard(seed, looks.getOrNull(page))
+                Seeds.getOrNull(page % count)?.let { seed ->
+                    HighlightCard(seed, looks.getOrNull(page % count))
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Dots(pager.currentPage, Seeds.size)
+            Dots(at, count)
 
             Spacer(Modifier.height(40.dp))
             Spacer(Modifier.height(40.dp).windowInsetsPadding(WindowInsets.navigationBars))
         }
     }
+}
+
+/**
+ * The page the row opens on: the middle of a count without end, brought down to the middle title,
+ * so the first card drawn is the one in the centre and there is one to each side.
+ */
+private fun endlessStart(count: Int): Int {
+    val middle = Int.MAX_VALUE / 2
+    return middle - (middle % count) + count / 2
 }
 
 /**
@@ -333,23 +369,28 @@ private fun HighlightCard(seed: Seed, look: Look?) {
     }
 }
 
-/** The page indicator: the current page a short white bar, the rest small dots. */
+/**
+ * The page indicator: the current page a short white bar, the rest round dots.
+ *
+ * The dots are the weight of the reference's: eight across, with room between them, so the row
+ * reads as an indicator rather than as a line of specks.
+ */
 @Composable
 private fun Dots(current: Int, count: Int) {
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().padding(top = 2.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        repeat(count.coerceAtMost(12)) { page ->
+        repeat(count) { page ->
             val on = page == current
             Box(
                 Modifier
                     .padding(horizontal = 4.dp)
-                    .height(4.dp)
-                    .width(if (on) 16.dp else 4.dp)
+                    .height(8.dp)
+                    .width(if (on) 22.dp else 8.dp)
                     .clip(CircleShape)
-                    .background(if (on) Color.White else Color.White.copy(alpha = 0.30f)),
+                    .background(if (on) Color.White else Color.White.copy(alpha = 0.28f)),
             )
         }
     }
