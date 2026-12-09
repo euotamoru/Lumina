@@ -58,21 +58,20 @@ import com.tmplayer.ui.icons.TmIcons
 import com.tmplayer.ui.online.MetaPicture
 import com.tmplayer.ui.theme.Tone
 
-/** What the lookup knows about a highlight: its poster, its year and its genres. */
-private class Look(val posterUrl: String?, val year: String?, val genres: List<String>) {
-    /** "Drama · 2024", or just the year, or nothing at all. */
-    val line: String
-        get() = (genres.take(2) + listOfNotNull(year)).joinToString(" · ")
+/** What the lookup knows about a highlight: its poster and its year. */
+private class Look(val posterUrl: String?, val year: String?) {
+    /** The year, or nothing at all. */
+    val line: String get() = year.orEmpty()
 }
 
 /**
  * Lumina's Home: the wordmark and a search, then the highlights.
  *
  * A highlight is a poster shaped card: the artwork sits low and centred in it, over a foot that
- * darkens so the line under the artwork reads, and the line is the work's genres and year. Behind
- * the cards is the current one's own poster, far faded and out of focus, so the page takes the
- * work's colour and changes with it as the pages turn. Nothing else is on this screen yet: the
- * rows below and the bar are the next step.
+ * darkens so the line under the artwork reads, and the line is the work's year. Behind the cards
+ * is the current one's own poster, far faded and out of focus, so the page takes the work's colour
+ * and changes with it as the pages turn. Nothing else is on this screen yet: the rows below and
+ * the bar are the next step.
  */
 @Composable
 fun LuminaHome(
@@ -288,21 +287,21 @@ private fun Dots(current: Int, count: Int) {
 }
 
 /**
- * The lookup for [item]: its poster, its year and its genres, once. Nothing when posters and
- * overviews are off, or when the providers do not know the title — the card then keeps the
- * video's own thumbnail and the line goes, without leaving a hole.
+ * The lookup for [item]: its poster and its year, once. Nothing when posters and overviews are
+ * off, or when the providers do not know the title — the card then keeps the video's own
+ * thumbnail and the line goes, without leaving a hole.
  */
 @Composable
 private fun rememberLook(item: MediaItem): Look {
     val online = com.tmplayer.online.OnlineMetadata.current
-    var look by remember(item.id) { mutableStateOf(Look(null, null, emptyList())) }
+    var look by remember(item.id) { mutableStateOf(Look(null, null)) }
     if (online == null) return look
     val settings by online.settings.collectAsState()
     if (!settings.enabled) return look
     LaunchedEffect(item.id, settings.enabled) {
         val query = com.tmplayer.data.VideoCorrections.queryOf(item) ?: return@LaunchedEffect
         val found = runCatching { online.lookup(query) }.getOrNull() as? com.tmplayer.online.MetaResult.Found ?: return@LaunchedEffect
-        look = Look(found.info.posterUrl, found.info.year?.toString(), found.info.genres)
+        look = Look(found.info.posterUrl, found.info.year?.toString())
     }
     return look
 }
