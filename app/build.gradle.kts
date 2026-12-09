@@ -135,7 +135,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.tmplayer"
+        // Lumina: its own id, so it installs beside TMPlayer and the two share nothing. The
+        // namespace stays com.tmplayer on purpose, so the shared :core and :ui code keeps its R
+        // and BuildConfig imports untouched.
+        applicationId = "app.lumina"
         // Android 6. The floor is the highest minSdk among the libraries (TDLib's tdl-coroutines,
         // Media3, nextlib, Compose, AndroidX and the Cast framework all declare 23), so older TVs
         // such as the Fire TV Stick 4K on Fire OS 6 (Android 7.1) and the Android 6 and 7 boxes
@@ -152,7 +155,8 @@ android {
         // upgrade of the wrong one; nothing here goes to a store. For sideloading, equal codes are
         // what lets somebody who took the universal file swap to the arm64 one without Android
         // refusing it as a downgrade, which an offset scheme would cause in one direction.
-        val tmVersionName = (findProperty("tmVersionName") as String?) ?: "1.28.1"
+        // Lumina's own numbering from 1.0.0, independent of the tags it was forked from.
+        val tmVersionName = (findProperty("tmVersionName") as String?) ?: "1.0.0"
         versionCode = (findProperty("tmVersionCode") as String?)?.toInt() ?: releaseVersionCode(tmVersionName)
         versionName = tmVersionName
 
@@ -215,7 +219,9 @@ android {
         // The update check and the APK install that follows it, off in the F-Droid build (see
         // fdroidBuild above): F-Droid is what updates that build. Off in the Play build too (see
         // playBuild above): Play updates that one, and tells the app through STORE_UPDATES.
-        buildConfigField("boolean", "UPDATE_CHECK", "${!fdroidBuild && !playBuild}")
+        // No update check at all in Lumina: the releases it would be offered are TMPlayer's, under
+        // TMPlayer's numbering. The release feed and AutoUpdater stay off.
+        buildConfigField("boolean", "UPDATE_CHECK", "false")
         // Google Play's In-App Updates drive the update dot, pill and dialog (StoreUpdates). Only
         // the Play build has the library; the preview build below turns UPDATE_CHECK off alone.
         buildConfigField("boolean", "STORE_UPDATES", "$playBuild")
@@ -223,6 +229,11 @@ android {
         // libVLC is in this build (see vlcBuild above); whether it loads on the device is
         // EngineAvailability's question.
         buildConfigField("boolean", "VLC_ENGINE", "$vlcBuild")
+
+        // Lumina's design work (temporary): the shell is drawn without a Telegram account, so the
+        // sign in and the setup stay out of the way while the interface is built. Off in a release
+        // build, where the sign in is what the app should open on.
+        buildConfigField("boolean", "UI_MODE", "${!shippingBuild}")
 
         // English only. Every androidx and Media3 dependency ships translations for ~80
         // locales, and none of this app's own strings are translated, so the rest is dead
@@ -237,7 +248,6 @@ android {
     // device is refused by the package installer itself, with INSTALL_FAILED_NO_MATCHING_ABIS,
     // before anything is unpacked. The wrong choice costs a download and a clear error, not a
     // broken app, so the megabytes are worth having after all.
-    //
     // Measured on 1.11.1, where 92 per cent of the download is native code:
     //
     //     universal     47.8 MB   both architectures, still the default download
@@ -383,7 +393,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        // The shared core uses java.time and java.nio.file (File.toPath(), Files.move,
+        // The shared core uses java.time and java.nio.file (File.toPath(), Files.move(),
         // FileChannel.open), which Android only has from 8.0. Desugaring rewrites those calls at
         // build time to a bundled copy, so nothing is looked up or loaded at start-up: the classes
         // load lazily on first use, the same as the platform's would.
