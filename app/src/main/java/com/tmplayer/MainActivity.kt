@@ -15,8 +15,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -193,15 +191,6 @@ import kotlinx.coroutines.withContext
  */
 private const val GATE_RUN = -1
 
-/**
- * How long getting a video ready may take before the app says so.
- *
- * Long enough that the usual case, where everything asked for is already in TDLib's database and
- * the player is up almost at once, passes in silence. Short enough that a slow one is explained
- * before the viewer has decided their press was missed.
- */
-
-
 /** Where the user is. Deliberately three screens deep and no more. */
 internal sealed interface Screen {
     data object Chats : Screen
@@ -330,9 +319,7 @@ private data class RoomPrompt(
     val lowStorageOff: Boolean = false,
 )
 
-class MainActivity : FragmentActivity() {
-
-    // The TV resources follow the app's layout, not only the system's UI mode (HX78).
+class MainActivity : FragmentActivity() {// The TV resources follow the app's layout, not only the system's UI mode (HX78).
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(newBase)
         FormFactor.uiModeOverride(newBase)?.let { wanted ->
@@ -784,9 +771,7 @@ private fun ProfilesRoot(content: @Composable () -> Unit) {
         sendLogs = { com.tmplayer.ui.settings.SendLogsButton() },
         content = content,
     )
-}
-
-@Composable
+}@Composable
 @SuppressLint("UnsafeOptInUsageError")
 private fun Root() {
     // A debug or promo build started with the crash_at_start extra: the shell throws as it is
@@ -1731,9 +1716,7 @@ private fun Root() {
                 }
             }
         }
-    }
-
-    /**
+    }/**
      * Starts playback, first clearing the previous video when there is no room for both.
      * [confirmed] is true once the viewer has answered the prompt.
      */
@@ -2016,22 +1999,6 @@ private fun Root() {
                     .padding(top = if (FormFactor.isTv(context)) com.tmplayer.ui.theme.Tv.SafeV else 0.dp),
             )
         }
-        // The way in and out of the sign in while the shell is drawn without an account.
-        if (BuildConfig.UI_MODE && auth !is AuthState.Ready) {
-            Text(
-                text = if (showLogin) "Voltar à interface" else "Entrar no Telegram",
-                color = Color.White,
-                style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .zIndex(3f)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(top = 8.dp, end = 12.dp)
-                    .background(Color(0xFF1A1A1A), RoundedCornerShape(50))
-                    .clickable { showLogin = !showLogin }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            )
-        }
         if ((shownAuth !is AuthState.Ready && !earlyHome && !uiMode) || showLogin) {
             // Signing out drops straight back to the login screen, so forget where we were.
             LaunchedEffect(Unit) {
@@ -2084,7 +2051,7 @@ private fun Root() {
                         },
                         onResendCode = {
                             signInError = null
-                            scope.launch { signInError = Td.resendCode() }
+                            scope.launch { Td.resendCode() }
                         },
                         onSubmitEmailAddress = { address ->
                             signInError = null
@@ -2748,9 +2715,7 @@ private fun Root() {
                 )
             }
         }
-        }
-
-        // The quick tour's offer (CP69, ON-11, D-1): a quiet card in a row of its own under the
+        }// The quick tour's offer (CP69, ON-11, D-1): a quiet card in a row of its own under the
         // page, so it never covers a row or stacks with the television's browse hint. Offered once
         // to a fresh sign in after the setup, and to an install that was signed in before it
         // existed. Behind every other card, on the chat list only. Not now brings it back once
@@ -2902,7 +2867,7 @@ private fun Root() {
                             CompositionLocalProvider(LocalTouchPageKey provides key) {
                                 com.tmplayer.ui.browse.ListPickerHost(watchedStore.lists, toast) {
                                     androidx.compose.foundation.layout.Box(
-                                        Modifier.pageBackScale(pageBack.floatValue, com.tmplayer.ui.theme.rememberReducedMotion()),
+                                        Modifier.fillMaxSize().pageBackScale(pageBack.floatValue, com.tmplayer.ui.theme.rememberReducedMotion()),
                                     ) { screens(shown) }
                                 }
                             }
@@ -3262,12 +3227,6 @@ private const val RETURN_REFRESH_QUIET_MS = 3_000L
 /** The longest that refresh waits for the remote to rest: a viewer browsing on gets it anyway. */
 private const val RETURN_REFRESH_MAX_WAIT_MS = 20_000L
 
-/**
- * The hint after the device struggled (CP68, [com.tmplayer.data.DeviceFitHint]): a bar at the foot
- * of a phone's screen, a dialog on a television with Apply focused. Offered once per install, and
- * only while something recommended is still off; a stutter counts as short of memory whatever the
- * device's figures said.
- */
 /**
  * The question about a crash left from an earlier run, or the app having stopped responding.
  *
