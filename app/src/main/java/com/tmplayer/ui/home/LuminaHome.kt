@@ -31,11 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -51,27 +48,60 @@ import androidx.compose.ui.unit.sp
 import com.tmplayer.R
 import com.tmplayer.data.HomeRow
 import com.tmplayer.data.MediaItem
-import com.tmplayer.data.ShelfEntry
-import com.tmplayer.ui.components.PosterArt
-import com.tmplayer.ui.components.rememberCover
+import com.tmplayer.online.MetaQuery
+import com.tmplayer.online.MetaResult
+import com.tmplayer.online.OnlineMetadata
 import com.tmplayer.ui.icons.TmIcons
 import com.tmplayer.ui.online.MetaPicture
 import com.tmplayer.ui.theme.Tone
 
-/** What the lookup knows about a highlight: its poster and its year. */
-private class Look(val posterUrl: String?, val year: String?) {
-    /** The year, or nothing at all. */
-    val line: String get() = year.orEmpty()
-}
+/**
+ * One title the Home is dressed with, before TMDB has answered for it.
+ *
+ * [title] and [year] are what is drawn until the lookup comes back; [genre] is the line's other
+ * half, written here because a genre is not worth a second call for a screen that is only being
+ * looked at. [tint] is the card's own colour under the artwork, so the card holds its shape and
+ * its shade while the poster is on its way, and keeps it if TMDB has none.
+ */
+private class Seed(
+    val title: String,
+    val year: String,
+    val genre: String,
+    val tint: Color,
+)
+
+/** What TMDB answered for a seed: the title as it is written here, and its poster. */
+private class Look(val title: String, val year: String, val posterUrl: String?)
+
+/**
+ * The titles the Home is dressed with.
+ *
+ * Real ones, asked of TMDB by their original names so the match is the title itself and not
+ * something near it, then drawn with the names TMDB gives back in the app's language. Nothing of
+ * Telegram is involved: this is the design, on its own, before any chat is read.
+ */
+private val Seeds = listOf(
+    Seed("Dune: Part Two", "2024", "Ficção científica", Color(0xFF3A2A1C)),
+    Seed("Oppenheimer", "2023", "Drama", Color(0xFF241F1B)),
+    Seed("Interstellar", "2014", "Aventura", Color(0xFF1B2430)),
+    Seed("The Batman", "2022", "Ação", Color(0xFF301A1A)),
+    Seed("Blade Runner 2049", "2017", "Ficção científica", Color(0xFF2A2113)),
+    Seed("Mad Max: Fury Road", "2015", "Ação", Color(0xFF3A2213)),
+    Seed("Arrival", "2016", "Drama", Color(0xFF1F2A2C)),
+    Seed("Sicario", "2015", "Suspense", Color(0xFF241C22)),
+)
 
 /**
  * Lumina's Home: the wordmark and a search, then the highlights.
  *
  * A highlight is a poster shaped card: the artwork sits low and centred in it, over a foot that
- * darkens so the line under the artwork reads, and the line is the work's year. Behind the cards
- * is the current one's own poster, far faded and out of focus, so the page takes the work's colour
- * and changes with it as the pages turn. Nothing else is on this screen yet: the rows below and
- * the bar are the next step.
+ * darkens so the line under the artwork reads, and the line is the work's genre and year. Behind
+ * the cards is the current one's own poster, far faded and out of focus, so the page takes the
+ * work's colour and changes with it as the pages turn. Nothing else is on this screen yet: the rows
+ * below and the bar are the next step.
+ *
+ * [rows] and [onPlay] are kept for the wiring that comes after the design; the screen itself draws
+ * [Seeds], looked up on TMDB, and a card is not pressable yet.
  */
 @Composable
 fun LuminaHome(
@@ -80,32 +110,25 @@ fun LuminaHome(
     onPlay: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // The highlights are Recently added, the row the carousel is drawn from. A show is drawn as
-    // its cover, so a folded series still takes one card.
-    val featured = remember(rows) {
-        rows.filterIsInstance<HomeRow.Recent>().firstOrNull()?.entries
-            .orEmpty()
-            .mapNotNull { entry ->
-                when (entry) {
-                    is ShelfEntry.File -> entry.item
-                    is ShelfEntry.Show -> entry.series.cover
-                }
-            }
-    }
-    val pager = rememberPagerState(pageCount = { featured.size })
-    val current = featured.getOrNull(pager.currentPage)
+    val looks = rememberLooks()
+    val pager = rememberPagerState(pageCount = { Seeds.size })
+    val current = Seeds.getOrNull(pager.currentPage)
+    val currentLook = looks.getOrNull(pager.currentPage)
+    // The page's own picture: the poster once there is one, and never a hole before it.
+    val ambient = currentLook?.posterUrl
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
-        // The page's own colour: the current poster, huge, faded and out of focus, under a black
-        // wash so the cards and the words keep their contrast.
+        // The page's own colour: the current poster, huge, faded and out of focus, over the seed's
+        // tint and under a black wash, so the cards and the words keep their contrast.
         if (current != null) {
-            val ambient = rememberLook(current)
-            Box(Modifier.fillMaxSize()) {
-                MetaPicture(
-                    ambient.posterUrl,
-                    Modifier.fillMaxSize().blur(72.dp),
-                    maxWidth = 420,
-                )
+            Box(Modifier.fillMaxSize().background(current.tint)) {
+                if (ambient != null) {
+                    MetaPicture(
+                        ambient,
+                        Modifier.fillMaxSize().blur(72.dp),
+                        maxWidth = 420,
+                    )
+                }
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -129,35 +152,50 @@ fun LuminaHome(
             Head(onOpenSearch)
             Spacer(Modifier.height(28.dp))
 
-            if (featured.isEmpty()) {
-                Box(
-                    Modifier.fillMaxWidth().height(360.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "Nada por aqui ainda",
-                        color = Tone.muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+            HorizontalPager(
+                state = pager,
+                contentPadding = PaddingValues(horizontal = 26.dp),
+                pageSpacing = 12.dp,
+            ) { page ->
+                Seeds.getOrNull(page)?.let { seed ->
+                    HighlightCard(seed, looks.getOrNull(page))
                 }
-            } else {
-                HorizontalPager(
-                    state = pager,
-                    contentPadding = PaddingValues(horizontal = 26.dp),
-                    pageSpacing = 12.dp,
-                ) { page ->
-                    featured.getOrNull(page)?.let { item ->
-                        HighlightCard(item, onClick = { onPlay(item) })
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                Dots(pager.currentPage, featured.size)
             }
+            Spacer(Modifier.height(16.dp))
+            Dots(pager.currentPage, Seeds.size)
 
             Spacer(Modifier.height(40.dp))
-            Spacer(Modifier.height(96.dp).windowInsetsPadding(WindowInsets.navigationBars))
+            Spacer(Modifier.height(40.dp).windowInsetsPadding(WindowInsets.navigationBars))
         }
     }
+}
+
+/**
+ * The lookups, one seed at a time, in the order they are drawn.
+ *
+ * Posters and overviews are turned on first: the lookups are refused while that switch is off, and
+ * this screen is not the place to ask the viewer to find it. One at a time rather than all at
+ * once, so the first card is dressed before the last has been asked for.
+ */
+@Composable
+private fun rememberLooks(): List<Look?> {
+    val online = OnlineMetadata.current
+    val looks = remember { mutableStateListOf<Look?>().apply { repeat(Seeds.size) { add(null) } } }
+    LaunchedEffect(online) {
+        if (online == null) return@LaunchedEffect
+        runCatching { online.setEnabled(true) }
+        Seeds.forEachIndexed { index, seed ->
+            val found = runCatching { online.lookup(MetaQuery(seed.title, seed.year.toIntOrNull())) }
+                .getOrNull() as? MetaResult.Found ?: return@forEachIndexed
+            val info = found.info
+            looks[index] = Look(
+                title = info.title.ifBlank { seed.title },
+                year = info.year?.toString() ?: seed.year,
+                posterUrl = info.posterUrl,
+            )
+        }
+    }
+    return looks
 }
 
 /** The wordmark at the start, the search at the end, and the gap between them and the cards. */
@@ -194,45 +232,45 @@ private fun Head(onOpenSearch: () -> Unit) {
 }
 
 /**
- * One highlight: a poster shaped card whose artwork sits low and centred, over a foot that
- * darkens towards the bottom so the line under the artwork reads. Without a poster the artwork
- * is the video's own thumbnail, and without either the card keeps its shape and the line alone.
+ * One highlight: a poster shaped card whose artwork sits low and centred, over a foot that darkens
+ * towards the bottom so the line under the artwork reads. Under the artwork are the work's title
+ * and, beneath it, its genre and year.
+ *
+ * The card is drawn from the seed alone until TMDB answers, and from the answer when it does, so
+ * the row is never a row of holes and the words are never invented by the lookup.
  */
 @Composable
-private fun HighlightCard(item: MediaItem, onClick: () -> Unit) {
-    val look = rememberLook(item)
-    val cover = rememberCover(item)
+private fun HighlightCard(seed: Seed, look: Look?) {
     Box(
         Modifier
             .fillMaxWidth()
             .aspectRatio(0.70f)
             .clip(RoundedCornerShape(18.dp))
-            .background(Tone.surface)
-            .clickable(onClick = onClick),
+            .background(seed.tint)
+            .clickable { },
     ) {
-        // The artwork: low in the card, centred, three quarters of its width.
-        PosterArt(
-            miniThumbnail = item.miniThumbnail,
-            thumbnailFileId = item.fileId,
-            cover = cover,
-            posterUrl = look.posterUrl,
-            showCoverTitle = false,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(0.74f)
-                .padding(bottom = 58.dp),
-        )
+        look?.posterUrl?.let { poster ->
+            MetaPicture(
+                poster,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 14.dp, end = 14.dp, bottom = 68.dp)
+                    .fillMaxWidth()
+                    .aspectRatio(0.67f),
+                maxWidth = 500,
+            )
+        }
         // The foot's shade, so the line below the artwork holds on any picture.
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(150.dp)
+                .height(170.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.55f to Color.Black.copy(alpha = 0.72f),
-                        1f to Color.Black.copy(alpha = 0.94f),
+                        0.45f to Color.Black.copy(alpha = 0.55f),
+                        1f to Color.Black.copy(alpha = 0.92f),
                     ),
                 ),
         )
@@ -244,22 +282,20 @@ private fun HighlightCard(item: MediaItem, onClick: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                item.title,
+                look?.title ?: seed.title,
                 color = Color.White,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (look.line.isNotEmpty()) {
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    look.line,
-                    color = Color.White.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "${seed.genre} · ${look?.year ?: seed.year}",
+                color = Color.White.copy(alpha = 0.72f),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -284,24 +320,4 @@ private fun Dots(current: Int, count: Int) {
             )
         }
     }
-}
-
-/**
- * The lookup for [item]: its poster and its year, once. Nothing when posters and overviews are
- * off, or when the providers do not know the title — the card then keeps the video's own
- * thumbnail and the line goes, without leaving a hole.
- */
-@Composable
-private fun rememberLook(item: MediaItem): Look {
-    val online = com.tmplayer.online.OnlineMetadata.current
-    var look by remember(item.id) { mutableStateOf(Look(null, null)) }
-    if (online == null) return look
-    val settings by online.settings.collectAsState()
-    if (!settings.enabled) return look
-    LaunchedEffect(item.id, settings.enabled) {
-        val query = com.tmplayer.data.VideoCorrections.queryOf(item) ?: return@LaunchedEffect
-        val found = runCatching { online.lookup(query) }.getOrNull() as? com.tmplayer.online.MetaResult.Found ?: return@LaunchedEffect
-        look = Look(found.info.posterUrl, found.info.year?.toString())
-    }
-    return look
 }
