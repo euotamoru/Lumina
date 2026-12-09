@@ -99,6 +99,9 @@ private const val HEAD_SHARE = 0.70f
 /** The head's height, and the ground it darkens over once the page has moved. */
 private val HEAD_HEIGHT = 96.dp
 
+/** How far the ground takes to end in black at the foot of the page. */
+private val FOOT_FADE = 240.dp
+
 private val CARD_SHAPE = RoundedCornerShape(14.dp)
 
 /** The button's own shape: a soft card, not a pill. */
@@ -125,6 +128,10 @@ private fun groundOf(tint: Color): Color = lerp(tint, Color.White, 0.10f)
  * on. The title's own art sits at the foot of it, with the genres and the way in under it, all
  * inside the same block. The page goes on with what is known about the work: the year and the
  * rating, the synopsis and, for a show, its seasons and episodes.
+ *
+ * The ground is one flat colour for the whole page, and only the very foot of it runs to black:
+ * a gradient behind the scrolling column would be measured against the screen rather than the
+ * page and would darken early, drawing a line where the head block ends.
  *
  * The way in is one card for every title: Play for a film, and for a show that has been started,
  * the place it stopped.
@@ -186,12 +193,7 @@ internal fun LuminaDetail(
     )
 
     Box(Modifier.fillMaxSize().background(ground)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(0f to ground, 0.4f to ground, 1f to Color.Black))
-                .verticalScroll(scroll),
-        ) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             // The artwork, and under it the genres and the way in, all in one block: the fade ends
             // on the page's own colour, and there is no edge for a seam to sit on.
             Box(
@@ -362,8 +364,8 @@ internal fun LuminaDetail(
             }
             Spacer(Modifier.height(28.dp))
 
-            // The seasons, and the episodes of the one on show. The season on show is a white
-            // chip; the others are words alone.
+            // The seasons, and the episodes of the one on show. The season on show is a soft
+            // white chip; the others are words alone.
             if (spec.kind == TitleKind.Show && spec.seasons > 0) {
                 Text(
                     "Temporadas",
@@ -381,13 +383,13 @@ internal fun LuminaDetail(
                         Box(
                             Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (on) Color(0xFFEDEDED) else Color.Transparent)
+                                .background(if (on) Color.White.copy(alpha = 0.82f) else Color.Transparent)
                                 .clickable { season = number }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                         ) {
                             Text(
                                 "Temporada $number",
-                                color = if (on) Color.Black else Color.White.copy(alpha = 0.75f),
+                                color = if (on) Color.Black.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.75f),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                                     fontSize = 14.sp,
@@ -436,7 +438,13 @@ internal fun LuminaDetail(
                 textAlign = TextAlign.End,
             )
 
-            Spacer(Modifier.height(36.dp))
+            // The ground running out, at the very foot of the page.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(FOOT_FADE)
+                    .background(Brush.verticalGradient(0f to ground, 1f to Color.Black)),
+            )
             Spacer(Modifier.height(36.dp).windowInsetsPadding(WindowInsets.navigationBars))
         }
 
