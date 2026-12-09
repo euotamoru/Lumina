@@ -1,6 +1,8 @@
 package com.tmplayer.ui.home
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -48,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.tmplayer.R
 import com.tmplayer.data.HomeRow
 import com.tmplayer.data.MediaItem
@@ -58,6 +62,7 @@ import com.tmplayer.ui.icons.TmIcons
 import com.tmplayer.ui.online.MetaPicture
 import com.tmplayer.ui.theme.Tone
 import kotlinx.coroutines.delay
+import kotlin.math.absoluteValue
 
 /**
  * One title the Home is dressed with, before TMDB has answered for it.
@@ -104,6 +109,10 @@ private const val CAROUSEL_REST_MS = 4_500L
 /** How long the page takes to slide over: long enough to read as a movement, not as a jump. */
 private const val CAROUSEL_SLIDE_MS = 900
 
+/** How small a card is drawn at the far side of the row, and how far its light falls. */
+private const val SIDE_SCALE = 0.84f
+private const val SIDE_ALPHA = 0.62f
+
 /**
  * How much larger than its card a poster is drawn.
  *
@@ -135,9 +144,11 @@ private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original
  * changes with it as the pages turn. Nothing else is on this screen yet: the rows below and the bar
  * are the next step.
  *
- * The row opens on its middle title and the pages are counted without end, so the card to either
- * side always comes to the middle and the last one hands over to the first. It moves on by itself
- * after [CAROUSEL_REST_MS], and a hand on it starts that wait again.
+ * The row is a stair: the card in the middle is drawn whole, and the ones to either side are
+ * smaller and dimmer the further they stand from it, so the middle is what the eye lands on. It
+ * opens on its middle title and the pages are counted without end, so the card to either side
+ * always comes to the middle and the last one hands over to the first. It moves on by itself after
+ * [CAROUSEL_REST_MS], and a hand on it starts that wait again.
  *
  * [rows] and [onPlay] are kept for the wiring that comes after the design; the screen itself draws
  * [Seeds], looked up on TMDB, and a card is not pressable yet.
@@ -210,11 +221,27 @@ fun LuminaHome(
 
             HorizontalPager(
                 state = pager,
-                contentPadding = PaddingValues(horizontal = 26.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp),
                 pageSpacing = 12.dp,
             ) { page ->
-                Seeds.getOrNull(page % count)?.let { seed ->
-                    HighlightCard(seed, looks.getOrNull(page % count))
+                val seed = Seeds.getOrNull(page % count)
+                if (seed != null) {
+                    // How far this card stands from the middle, following the finger: 0 in the
+                    // centre, 1 a whole page away. It is what makes the stair, and what makes it
+                    // climb and fall smoothly rather than snap.
+                    val away = ((pager.currentPage - page) + pager.currentPageOffsetFraction)
+                        .absoluteValue
+                        .coerceIn(0f, 1f)
+                    Box(
+                        Modifier.graphicsLayer {
+                            val scale = lerp(1f, SIDE_SCALE, away)
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = lerp(1f, SIDE_ALPHA, away)
+                        },
+                    ) {
+                        HighlightCard(seed, looks.getOrNull(page % count))
+                    }
                 }
             }
             Spacer(Modifier.height(18.dp))
@@ -387,8 +414,8 @@ private fun HighlightCard(seed: Seed, look: Look?) {
 /**
  * The page indicator: the current page a short white bar, the rest round dots.
  *
- * The dots are the weight of the reference's: eight across, with room between them, so the row
- * reads as an indicator rather than as a line of specks.
+ * A dot grows into the bar and back as the row moves, rather than the pair swapping places in one
+ * step, so the mark travels with the card instead of blinking after it.
  */
 @Composable
 private fun Dots(current: Int, count: Int) {
@@ -399,13 +426,23 @@ private fun Dots(current: Int, count: Int) {
     ) {
         repeat(count) { page ->
             val on = page == current
+            val width by animateDpAsState(
+                targetValue = if (on) 22.dp else 8.dp,
+                animationSpec = tween(340, easing = FastOutSlowInEasing),
+                label = "dotWidth",
+            )
+            val color by animateColorAsState(
+                targetValue = if (on) Color.White else Color.White.copy(alpha = 0.28f),
+                animationSpec = tween(340, easing = FastOutSlowInEasing),
+                label = "dotColor",
+            )
             Box(
                 Modifier
                     .padding(horizontal = 4.dp)
                     .height(8.dp)
-                    .width(if (on) 22.dp else 8.dp)
+                    .width(width)
                     .clip(CircleShape)
-                    .background(if (on) Color.White else Color.White.copy(alpha = 0.28f)),
+                    .background(color),
             )
         }
     }
