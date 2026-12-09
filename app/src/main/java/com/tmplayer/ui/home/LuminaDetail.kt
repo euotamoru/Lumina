@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -92,15 +91,12 @@ internal class Spec(
  * How much of the page the head block takes.
  *
  * It carries the artwork and, under it, the genres and the way in: both live inside the block so
- * the picture's fade and the page's ground meet nowhere, and no seam is drawn between them.
+ * the picture's fade and the page's black meet nowhere, and no seam is drawn between them.
  */
 private const val HEAD_SHARE = 0.70f
 
 /** The head's height, and the ground it darkens over once the page has moved. */
 private val HEAD_HEIGHT = 96.dp
-
-/** How far the ground takes to end in black at the foot of the page. */
-private val FOOT_FADE = 240.dp
 
 private val CARD_SHAPE = RoundedCornerShape(14.dp)
 
@@ -113,31 +109,18 @@ private val TmdbSize = Regex("/t/p/[^/]+/")
 private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original/")
 
 /**
- * The page's ground, from the work's own colour.
- *
- * The artwork's colour, lifted a little so it reads as a colour at all: the picture runs out into
- * it, the head darkens over it, and the page ends in black far below. A page that faded to black
- * instead cut the picture off from everything under it.
- */
-private fun groundOf(tint: Color): Color = lerp(tint, Color.White, 0.10f)
-
-/**
  * One title's page.
  *
- * The artwork takes the head and runs out, in its own colour, into the ground the page is drawn
- * on. The title's own art sits at the foot of it, with the genres and the way in under it, all
- * inside the same block. The page goes on with what is known about the work: the year and the
- * rating, the synopsis and, for a show, its seasons and episodes.
- *
- * The ground is one flat colour for the whole page, and only the very foot of it runs to black:
- * a gradient behind the scrolling column would be measured against the screen rather than the
- * page and would darken early, drawing a line where the head block ends.
+ * The artwork takes the head and runs out into black, the title's own art sits at the foot of it,
+ * with the genres and the way in under it, all inside the same block and all of it gone to black
+ * before the block ends. The page goes on black with what is known about the work: the year and
+ * the rating, the synopsis and, for a show, its seasons and episodes.
  *
  * The way in is one card for every title: Play for a film, and for a show that has been started,
  * the place it stopped.
  *
  * The head is fixed, as on the Home, and holds the way back, the title's art and the way to the
- * list. Its ground only comes on once the page has been scrolled away from the top.
+ * list. Its black only comes on once the page has been scrolled away from the top.
  *
  * [onBack] closes the page. [onOpenRelated] swaps it for another title, which is what the row at
  * the foot is for.
@@ -175,7 +158,6 @@ internal fun LuminaDetail(
     }
 
     val art = info?.backdropUrl?.let(::fullSize) ?: info?.posterUrl?.let(::fullSize)
-    val ground = groundOf(spec.tint)
 
     // A show whose card carries an episode has been started: the card says where to go back to.
     val resuming = if (spec.kind == TitleKind.Show && spec.line.startsWith("T")) {
@@ -192,10 +174,10 @@ internal fun LuminaDetail(
         label = "headScrim",
     )
 
-    Box(Modifier.fillMaxSize().background(ground)) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            // The artwork, and under it the genres and the way in, all in one block: the fade ends
-            // on the page's own colour, and there is no edge for a seam to sit on.
+            // The artwork, and under it the genres and the way in, all in one block: the fade is
+            // black before the block ends, and the page is black, so nothing marks the join.
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -215,12 +197,12 @@ internal fun LuminaDetail(
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Black.copy(alpha = 0.45f),
-                                0.3f to Color.Transparent,
-                                0.52f to ground.copy(alpha = 0.22f),
-                                0.68f to ground.copy(alpha = 0.62f),
-                                0.82f to ground.copy(alpha = 0.95f),
-                                0.9f to ground,
-                                1f to ground,
+                                0.26f to Color.Transparent,
+                                0.44f to Color.Black.copy(alpha = 0.3f),
+                                0.6f to Color.Black.copy(alpha = 0.72f),
+                                0.74f to Color.Black.copy(alpha = 0.95f),
+                                0.84f to Color.Black,
+                                1f to Color.Black,
                             ),
                         ),
                 )
@@ -229,7 +211,7 @@ internal fun LuminaDetail(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(bottom = 20.dp),
+                        .padding(bottom = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // The title's art.
@@ -252,7 +234,7 @@ internal fun LuminaDetail(
                             modifier = Modifier.padding(horizontal = 30.dp),
                         )
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         spec.genres,
                         color = Color.White.copy(alpha = 0.72f),
@@ -260,7 +242,7 @@ internal fun LuminaDetail(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 26.dp),
                     )
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(16.dp))
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -364,8 +346,8 @@ internal fun LuminaDetail(
             }
             Spacer(Modifier.height(28.dp))
 
-            // The seasons, and the episodes of the one on show. The season on show is a soft
-            // white chip; the others are words alone.
+            // The seasons, and the episodes of the one on show. The season on show is a weak white
+            // chip; the others are words alone.
             if (spec.kind == TitleKind.Show && spec.seasons > 0) {
                 Text(
                     "Temporadas",
@@ -383,13 +365,13 @@ internal fun LuminaDetail(
                         Box(
                             Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (on) Color.White.copy(alpha = 0.82f) else Color.Transparent)
+                                .background(if (on) Color.White.copy(alpha = 0.66f) else Color.Transparent)
                                 .clickable { season = number }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                         ) {
                             Text(
                                 "Temporada $number",
-                                color = if (on) Color.Black.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.75f),
+                                color = if (on) Color.Black.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.75f),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                                     fontSize = 14.sp,
@@ -438,14 +420,8 @@ internal fun LuminaDetail(
                 textAlign = TextAlign.End,
             )
 
-            // The ground running out, at the very foot of the page.
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(FOOT_FADE)
-                    .background(Brush.verticalGradient(0f to ground, 1f to Color.Black)),
-            )
-            Spacer(Modifier.height(36.dp).windowInsetsPadding(WindowInsets.navigationBars))
+            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(40.dp).windowInsetsPadding(WindowInsets.navigationBars))
         }
 
         // The head's ground: nothing at the top, its black once the page has moved.
@@ -456,8 +432,8 @@ internal fun LuminaDetail(
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
-                        0f to ground.copy(alpha = 0.98f * headScrim),
-                        0.65f to ground.copy(alpha = 0.9f * headScrim),
+                        0f to Color.Black.copy(alpha = 0.95f * headScrim),
+                        0.6f to Color.Black.copy(alpha = 0.85f * headScrim),
                         1f to Color.Transparent,
                     ),
                 )
