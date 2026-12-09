@@ -2,13 +2,11 @@
 <resources>
 
     <!--
-      What the window is painted before the first frame. Light here and dark in values-night,
-      because the phone now follows the system theme: a fixed dark window meant anybody on a light
-      phone watched a black rectangle for the length of the launch animation, every launch. The
-      television has no light mode and never sees the light value: Android TV runs in night mode.
+      What the window is painted before the first frame. Black in both modes: the app is dark on
+      true black by design, so a light window would flash under every launch.
     -->
-    <color name="window_background">#F6FAFD</color>
-    <color name="accent">#2AABEE</color>
+    <color name="window_background">#000000</color>
+    <color name="accent">#F5D90A</color>
     <color name="text_primary">#EDEDF2</color>
 
     <!--
