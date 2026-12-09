@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -102,6 +103,15 @@ private const val CAROUSEL_REST_MS = 4_500L
 
 /** How long the page takes to slide over: long enough to read as a movement, not as a jump. */
 private const val CAROUSEL_SLIDE_MS = 900
+
+/**
+ * How much larger than its card a poster is drawn.
+ *
+ * The card is cut to a rounded shape, and the cut lands between pixels: without this the card's
+ * own colour shows along the curve as a hairline. Drawn a little over, the poster's edge falls
+ * outside the cut and the seam with it.
+ */
+private const val POSTER_OVERSCAN = 1.05f
 
 /** The size segment of a TMDB image address, whatever size the API asked for. */
 private val TmdbSize = Regex("/t/p/[^/]+/")
@@ -309,11 +319,16 @@ private fun HighlightCard(seed: Seed, look: Look?) {
             .background(seed.tint)
             .clickable { },
     ) {
-        // The artwork: the whole card, cropped to it.
+        // The artwork: the whole card, cropped to it, a hair over so the cut never shows its edge.
         if (look?.posterUrl != null) {
             MetaPicture(
                 look.posterUrl,
-                Modifier.fillMaxSize(),
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = POSTER_OVERSCAN
+                        scaleY = POSTER_OVERSCAN
+                    },
                 maxWidth = 1080,
             )
         }
