@@ -2,12 +2,14 @@ package com.tmplayer.ui.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,17 +20,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,7 +53,7 @@ import com.tmplayer.data.HomeRow
 import com.tmplayer.data.MediaItem
 import com.tmplayer.data.ShelfEntry
 import com.tmplayer.ui.components.PosterArt
-import com.tmplayer.ui.components.rememberLookupCover
+import com.tmplayer.ui.components.rememberCover
 import com.tmplayer.ui.icons.TmIcons
 import com.tmplayer.ui.online.MetaPicture
 import com.tmplayer.ui.theme.Tone
@@ -165,7 +169,7 @@ private fun Head(onOpenSearch: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            androidx.compose.ui.res.painterResource(R.drawable.lumina_wordmark),
+            painterResource(R.drawable.lumina_wordmark),
             contentDescription = "Lumina",
             modifier = Modifier.height(24.dp).width(96.dp),
             contentScale = ContentScale.Fit,
@@ -180,7 +184,7 @@ private fun Head(onOpenSearch: () -> Unit) {
                 .clickable(onClick = onOpenSearch),
             contentAlignment = Alignment.Center,
         ) {
-            androidx.compose.material3.Icon(
+            Icon(
                 TmIcons.Search,
                 contentDescription = "Buscar",
                 tint = Color.White,
@@ -198,13 +202,13 @@ private fun Head(onOpenSearch: () -> Unit) {
 @Composable
 private fun HighlightCard(item: MediaItem, onClick: () -> Unit) {
     val look = rememberLook(item)
-    val cover = rememberLookupCover(item, blank = true)
+    val cover = rememberCover(item)
     Box(
         Modifier
             .fillMaxWidth()
             .aspectRatio(0.70f)
             .clip(RoundedCornerShape(18.dp))
-            .background(Tone.surfaceContainer)
+            .background(Tone.surface)
             .clickable(onClick = onClick),
     ) {
         // The artwork: low in the card, centred, three quarters of its width.
@@ -297,8 +301,8 @@ private fun rememberLook(item: MediaItem): Look {
     if (!settings.enabled) return look
     LaunchedEffect(item.id, settings.enabled) {
         val query = com.tmplayer.data.VideoCorrections.queryOf(item) ?: return@LaunchedEffect
-        val info = runCatching { online.lookup(query) }.getOrNull() as? com.tmplayer.online.MetaResult.Found ?: return@LaunchedEffect
-        look = Look(info.info.posterUrl, info.info.year?.toString(), info.info.genres)
+        val found = runCatching { online.lookup(query) }.getOrNull() as? com.tmplayer.online.MetaResult.Found ?: return@LaunchedEffect
+        look = Look(found.info.posterUrl, found.info.year?.toString(), found.info.genres)
     }
     return look
 }
