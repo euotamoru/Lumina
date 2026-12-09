@@ -14,6 +14,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -749,8 +752,7 @@ private object ShellViewModels : ViewModelStoreOwner {
     private var profile: String? = null
     private var store = ViewModelStore()
 
-    /**
-     * The open profile's (HX88): a switch clears the last profile's view models, so the chat list
+    /** The open profile's (HX88): a switch clears the last profile's view models, so the chat list
      * and Home are built again for the profile the shell is now keyed on, never shown from the
      * last one's memory.
      */
@@ -796,6 +798,11 @@ private fun Root() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val auth by Td.auth.collectAsStateWithLifecycle()
+    // Lumina's design work (BuildConfig.UI_MODE): the shell without Telegram. The sign in is a
+    // button, not the first screen, until the interface is built; signing in puts it away.
+    var showLogin by remember { mutableStateOf(false) }
+    val uiMode = BuildConfig.UI_MODE && auth !is AuthState.Ready
+    LaunchedEffect(auth) { if (auth is AuthState.Ready) showLogin = false }
     val networkStatus by NetworkMonitor.status.collectAsStateWithLifecycle()
     val telegramConnected by Td.connected.collectAsStateWithLifecycle()
     val settings = remember { SettingsStore(context) }
@@ -2008,7 +2015,23 @@ private fun Root() {
                     .padding(top = if (FormFactor.isTv(context)) com.tmplayer.ui.theme.Tv.SafeV else 0.dp),
             )
         }
-        if (shownAuth !is AuthState.Ready && !earlyHome) {
+        // The way in and out of the sign in while the shell is drawn without an account.
+        if (BuildConfig.UI_MODE && auth !is AuthState.Ready) {
+            Text(
+                text = if (showLogin) "Voltar à interface" else "Entrar no Telegram",
+                color = Color.White,
+                style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .zIndex(3f)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(top = 8.dp, end = 12.dp)
+                    .background(Color(0xFF1A1A1A), RoundedCornerShape(50))
+                    .clickable { showLogin = !showLogin }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+        if ((shownAuth !is AuthState.Ready && !earlyHome && !uiMode) || showLogin) {
             // Signing out drops straight back to the login screen, so forget where we were.
             LaunchedEffect(Unit) {
                 screen = Screen.Chats
@@ -2159,7 +2182,7 @@ private fun Root() {
         // model is kept under the gate run, so a rotation keeps the ticks and a later gate starts clean.
         // The setup after sign in is this same picker (R3): "Which chats have your videos?", then
         // Home. Its waits are the spinner with "Loading your chats" under it, or the offline card.
-        if (setupPending) {
+        if (setupPending && !uiMode) {
             com.tmplayer.ui.onboarding.SetupFlowEffects(settings, setupFlow, replay = setupReplay)
             when (setupFlow) {
                 com.tmplayer.data.SetupFlow.Next.Choose -> {
@@ -2185,11 +2208,11 @@ private fun Root() {
             }
             return@Box
         }
-        if (chatsGate == com.tmplayer.data.ChatsGate.Move.Wait) {
+        if (chatsGate == com.tmplayer.data.ChatsGate.Move.Wait && !uiMode) {
             com.tmplayer.ui.browse.ChatsGateWaiting()
             return@Box
         }
-        if (chatsGate == com.tmplayer.data.ChatsGate.Move.Show) {
+        if (chatsGate == com.tmplayer.data.ChatsGate.Move.Show && !uiMode) {
             val activity = LocalActivity.current
             com.tmplayer.ui.browse.AddChatsPage(
                 settings = settings,
