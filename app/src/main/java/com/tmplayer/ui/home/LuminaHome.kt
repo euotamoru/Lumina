@@ -74,40 +74,13 @@ import com.tmplayer.ui.theme.Tone
 import kotlinx.coroutines.delay
 import kotlin.math.absoluteValue
 
-/**
- * One title the Home is dressed with, before TMDB has answered for it.
- *
- * [title] and [year] are what is drawn until the lookup comes back; [genre] is the line's other
- * half, written here because a genre is not worth a second call for a screen that is only being
- * looked at. [tint] is the card's own colour under the artwork, so the card holds its shape and
- * its shade while the poster is on its way, and keeps it if TMDB has none.
- */
-private class Seed(
-    val title: String,
-    val year: String,
-    val genre: String,
-    val tint: Color,
-)
-
-/** What TMDB answered for a seed: the title as it is written here, its poster and its logo. */
+/** What TMDB answered for a highlight: the title as it is written here, its poster and its logo. */
 private class Look(
     val title: String,
     val year: String,
     val posterUrl: String?,
     /** The title's own art, the way the poster writes the name. Null for a title without one. */
     val logoUrl: String?,
-)
-
-/**
- * One card of a row below the highlights: a title, the line under it and, for a show already
- * being watched, the episode. Nothing of Telegram yet, as with the highlights.
- */
-private class RowSeed(
-    val title: String,
-    val year: String,
-    /** What the card says under it: an episode for the row being watched, the year for a poster. */
-    val line: String,
-    val tint: Color,
 )
 
 /** What TMDB answered for a row card: its pictures, the wide one first. */
@@ -121,37 +94,37 @@ private class RowLook(val posterUrl: String?, val backdropUrl: String?)
  * Telegram is involved: this is the design, on its own, before any chat is read.
  */
 private val Seeds = listOf(
-    Seed("Dune: Part Two", "2024", "Ficção científica", Color(0xFF3A2A1C)),
-    Seed("Oppenheimer", "2023", "Drama", Color(0xFF241F1B)),
-    Seed("Interstellar", "2014", "Aventura", Color(0xFF1B2430)),
-    Seed("The Batman", "2022", "Ação", Color(0xFF301A1A)),
-    Seed("Blade Runner 2049", "2017", "Ficção científica", Color(0xFF2A2113)),
+    Spec("Dune: Part Two", "2024", TitleKind.Film, "Ficção científica • Aventura", "2024", Color(0xFF3A2A1C), runtime = "2h 46m", cert = "14", imdb = "8.5"),
+    Spec("Oppenheimer", "2023", TitleKind.Film, "Drama • História", "2023", Color(0xFF241F1B), runtime = "3h 00m", cert = "14", imdb = "8.3"),
+    Spec("Interstellar", "2014", TitleKind.Film, "Ficção científica • Aventura", "2014", Color(0xFF1B2430), runtime = "2h 49m", cert = "12", imdb = "8.7"),
+    Spec("The Batman", "2022", TitleKind.Film, "Ação • Crime", "2022", Color(0xFF301A1A), runtime = "2h 56m", cert = "14", imdb = "7.8"),
+    Spec("Blade Runner 2049", "2017", TitleKind.Film, "Ficção científica • Drama", "2017", Color(0xFF2A2113), runtime = "2h 44m", cert = "14", imdb = "8.0"),
 )
 
 /** Half-watched shows, for the row under the highlights. */
 private val Watching = listOf(
-    RowSeed("Severance", "2022", "T1 E7 • Episódio 7", Color(0xFF1B2430)),
-    RowSeed("Dark", "2017", "T2 E3 • Episódio 3", Color(0xFF241F1B)),
-    RowSeed("The Bear", "2022", "T2 E4 • Episódio 4", Color(0xFF3A2213)),
-    RowSeed("Andor", "2022", "T1 E5 • Episódio 5", Color(0xFF2A2113)),
+    Spec("Severance", "2022", TitleKind.Show, "Drama • Mistério", "T1 E7 • Episódio 7", Color(0xFF1B2430), cert = "14", imdb = "8.7", seasons = 2),
+    Spec("Dark", "2017", TitleKind.Show, "Mistério • Ficção científica", "T2 E3 • Episódio 3", Color(0xFF241F1B), cert = "16", imdb = "8.7", seasons = 3),
+    Spec("The Bear", "2022", TitleKind.Show, "Drama • Comédia", "T2 E4 • Episódio 4", Color(0xFF3A2213), cert = "16", imdb = "8.6", seasons = 3),
+    Spec("Andor", "2022", TitleKind.Show, "Ficção científica • Drama", "T1 E5 • Episódio 5", Color(0xFF2A2113), cert = "14", imdb = "8.4", seasons = 2),
 )
 
 /** The Films row. */
 private val Films = listOf(
-    RowSeed("The Nice Guys", "2016", "2016", Color(0xFF301A1A)),
-    RowSeed("Sicario", "2015", "2015", Color(0xFF241C22)),
-    RowSeed("Prisoners", "2013", "2013", Color(0xFF1F2A2C)),
-    RowSeed("Nightcrawler", "2014", "2014", Color(0xFF2A2113)),
-    RowSeed("Gone Girl", "2014", "2014", Color(0xFF3A2A1C)),
+    Spec("The Nice Guys", "2016", TitleKind.Film, "Comédia • Crime", "2016", Color(0xFF301A1A), runtime = "1h 56m", cert = "14", imdb = "7.4"),
+    Spec("Sicario", "2015", TitleKind.Film, "Suspense • Ação", "2015", Color(0xFF241C22), runtime = "2h 01m", cert = "16", imdb = "7.6"),
+    Spec("Prisoners", "2013", TitleKind.Film, "Suspense • Drama", "2013", Color(0xFF1F2A2C), runtime = "2h 33m", cert = "14", imdb = "8.1"),
+    Spec("Nightcrawler", "2014", TitleKind.Film, "Suspense • Crime", "2014", Color(0xFF2A2113), runtime = "1h 57m", cert = "14", imdb = "7.8"),
+    Spec("Gone Girl", "2014", TitleKind.Film, "Suspense • Drama", "2014", Color(0xFF3A2A1C), runtime = "2h 29m", cert = "14", imdb = "8.1"),
 )
 
 /** The Séries row. */
 private val Series = listOf(
-    RowSeed("Chernobyl", "2019", "2019", Color(0xFF241F1B)),
-    RowSeed("Severance", "2022", "2022", Color(0xFF1B2430)),
-    RowSeed("Dark", "2017", "2017", Color(0xFF301A1A)),
-    RowSeed("The Bear", "2022", "2022", Color(0xFF3A2213)),
-    RowSeed("Andor", "2022", "2022", Color(0xFF1F2A2C)),
+    Spec("Chernobyl", "2019", TitleKind.Show, "Drama • História", "2019", Color(0xFF241F1B), cert = "16", imdb = "9.4", seasons = 1),
+    Spec("Severance", "2022", TitleKind.Show, "Drama • Mistério", "2022", Color(0xFF1B2430), cert = "14", imdb = "8.7", seasons = 2),
+    Spec("Dark", "2017", TitleKind.Show, "Mistério • Ficção científica", "2017", Color(0xFF301A1A), cert = "16", imdb = "8.7", seasons = 3),
+    Spec("The Bear", "2022", TitleKind.Show, "Drama • Comédia", "2022", Color(0xFF3A2213), cert = "16", imdb = "8.6", seasons = 3),
+    Spec("Andor", "2022", TitleKind.Show, "Ficção científica • Drama", "2022", Color(0xFF1F2A2C), cert = "14", imdb = "8.4", seasons = 2),
 )
 
 /** How long a page rests in the middle before the next one comes to take its place. */
@@ -218,14 +191,10 @@ private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original
  * on once the page has been scrolled away from the top, so the opening is the picture alone. At its
  * end is the open profile's avatar, and under it the way to change that profile or to leave it.
  *
- * The row is a stair: the card in the middle is drawn whole, and the ones to either side are
- * smaller and dimmer the further they stand from it, so the middle is what the eye lands on. It
- * opens on its middle title and the pages are counted without end, so the card to either side
- * always comes to the middle and the last one hands over to the first. It moves on by itself after
- * [CAROUSEL_REST_MS], and a hand on it starts that wait again.
+ * A card opens the title's own page, which lies over the Home and closes back onto it.
  *
  * [rows] and [onPlay] are kept for the wiring that comes after the design; the screen itself draws
- * its own titles, looked up on TMDB, and a card is not pressable yet.
+ * its own titles, looked up on TMDB, and the page's Play is not wired yet.
  */
 @Composable
 fun LuminaHome(
@@ -244,6 +213,8 @@ fun LuminaHome(
     // one. Held here so the picker, the page and the Home are one screen's states.
     var editing by remember { mutableStateOf<LuminaProfile?>(null) }
     var creating by remember { mutableStateOf(false) }
+    // The title whose page is open over the Home.
+    var detail by remember { mutableStateOf<Spec?>(null) }
 
     val editTarget = if (creating) null else editing
     if (creating || editing != null) {
@@ -284,13 +255,24 @@ fun LuminaHome(
         return
     }
 
-    Home(
-        profile = open,
-        onEditProfile = { editing = open },
-        onLeave = { LuminaProfiles.setActive(context, null) },
-        onOpenSearch = onOpenSearch,
-        modifier = modifier,
-    )
+    Box(Modifier.fillMaxSize()) {
+        Home(
+            profile = open,
+            onEditProfile = { editing = open },
+            onLeave = { LuminaProfiles.setActive(context, null) },
+            onOpenSearch = onOpenSearch,
+            onOpenTitle = { detail = it },
+            modifier = modifier,
+        )
+        detail?.let { shown ->
+            LuminaDetail(
+                spec = shown,
+                related = (Seeds + Films + Series).filter { it.title != shown.title }.distinctBy { it.title }.take(6),
+                onBack = { detail = null },
+                onOpenRelated = { detail = it },
+            )
+        }
+    }
 }
 
 /** The Home itself, for the profile that is open. */
@@ -300,6 +282,7 @@ private fun Home(
     onEditProfile: () -> Unit,
     onLeave: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenTitle: (Spec) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val looks = rememberLooks()
@@ -396,7 +379,7 @@ private fun Home(
                                     alpha = lerp(1f, SIDE_ALPHA, away)
                                 },
                             ) {
-                                HighlightCard(seed, looks.getOrNull(page % count))
+                                HighlightCard(seed, looks.getOrNull(page % count), onClick = { onOpenTitle(seed) })
                             }
                         }
                     }
@@ -415,7 +398,7 @@ private fun Home(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(Watching.size) { index ->
-                    WatchingRowCard(Watching[index], watchingLooks.getOrNull(index))
+                    WatchingRowCard(Watching[index], watchingLooks.getOrNull(index), onClick = { onOpenTitle(Watching[index]) })
                 }
             }
             Spacer(Modifier.height(34.dp))
@@ -428,7 +411,7 @@ private fun Home(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(Films.size) { index ->
-                    PosterRowCard(Films[index], filmLooks.getOrNull(index))
+                    PosterRowCard(Films[index], filmLooks.getOrNull(index), onClick = { onOpenTitle(Films[index]) })
                 }
             }
             Spacer(Modifier.height(34.dp))
@@ -441,7 +424,7 @@ private fun Home(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(Series.size) { index ->
-                    PosterRowCard(Series[index], seriesLooks.getOrNull(index))
+                    PosterRowCard(Series[index], seriesLooks.getOrNull(index), onClick = { onOpenTitle(Series[index]) })
                 }
             }
 
@@ -512,7 +495,7 @@ private fun rememberLooks(): List<Look?> {
 
 /** The pictures for one row of cards, the same way as the highlights and one at a time. */
 @Composable
-private fun rememberRowLooks(items: List<RowSeed>): List<RowLook?> {
+private fun rememberRowLooks(items: List<Spec>): List<RowLook?> {
     val online = OnlineMetadata.current
     val looks = remember { mutableStateListOf<RowLook?>().apply { repeat(items.size) { add(null) } } }
     LaunchedEffect(online, items) {
@@ -626,7 +609,7 @@ private fun SectionHeader(title: String) {
  * no backdrop.
  */
 @Composable
-private fun WatchingRowCard(seed: RowSeed, look: RowLook?) {
+private fun WatchingRowCard(seed: Spec, look: RowLook?, onClick: () -> Unit) {
     Column(Modifier.width(230.dp)) {
         Box(
             Modifier
@@ -637,7 +620,7 @@ private fun WatchingRowCard(seed: RowSeed, look: RowLook?) {
                     clip = true
                 }
                 .background(seed.tint)
-                .clickable { },
+                .clickable(onClick = onClick),
         ) {
             val picture = look?.backdropUrl ?: look?.posterUrl
             if (picture != null) {
@@ -674,7 +657,7 @@ private fun WatchingRowCard(seed: RowSeed, look: RowLook?) {
 
 /** One poster of the Films and Séries rows: the artwork, the name under it and the year beneath. */
 @Composable
-private fun PosterRowCard(seed: RowSeed, look: RowLook?) {
+private fun PosterRowCard(seed: Spec, look: RowLook?, onClick: () -> Unit) {
     Column(Modifier.width(126.dp)) {
         Box(
             Modifier
@@ -685,7 +668,7 @@ private fun PosterRowCard(seed: RowSeed, look: RowLook?) {
                     clip = true
                 }
                 .background(seed.tint)
-                .clickable { },
+                .clickable(onClick = onClick),
         ) {
             if (look?.posterUrl != null) {
                 MetaPicture(
@@ -732,7 +715,7 @@ private fun PosterRowCard(seed: RowSeed, look: RowLook?) {
  * on the drawing itself, and the hairline a clipped edge leaves along the curve goes with it.
  */
 @Composable
-private fun HighlightCard(seed: Seed, look: Look?) {
+private fun HighlightCard(seed: Spec, look: Look?, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -742,7 +725,7 @@ private fun HighlightCard(seed: Seed, look: Look?) {
                 clip = true
             }
             .background(seed.tint)
-            .clickable { },
+            .clickable(onClick = onClick),
     ) {
         // The artwork: the whole card, cropped to it, a hair over so the cut never shows its edge.
         if (look?.posterUrl != null) {
@@ -799,7 +782,7 @@ private fun HighlightCard(seed: Seed, look: Look?) {
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                "${seed.genre} · ${look?.year ?: seed.year}",
+                "${seed.genres.split(" • ").firstOrNull().orEmpty()} · ${look?.year ?: seed.year}",
                 color = Color.White.copy(alpha = 0.66f),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                 maxLines = 1,
