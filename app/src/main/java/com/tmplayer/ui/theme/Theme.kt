@@ -11,10 +11,12 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.tmplayer.BuildConfig
 import com.tmplayer.ui.i18n.ProvideStrings
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +43,11 @@ import com.tmplayer.ui.theme.withFamily
  * television's tv-material theme built from that palette, and the wallpaper colours of a phone.
  */
 
+/** Lumina's accent: the yellow of the mark. */
+private val LuminaYellow = Color(0xFFF5D90A)
+
+/** What is written on it: near black, 12:1 on the yellow. */
+private val LuminaInk = Color(0xFF151200)
 
 /**
  * The phone's scheme, handed to the television's Material, so both devices are the same app.
@@ -246,9 +253,9 @@ private val phoneTypography = Typography(
  * The scheme the phone should draw with, given the viewer's choice and the phone's own.
  *
  * Dynamic colour is the Android 12 convention and is what makes an app look like it belongs on the
- * device it is installed on: the palette comes from the wallpaper, so TMPlayer matches Photos and
- * Messages rather than insisting on its own blue over the top of them. Anyone who would rather
- * have the blue can say so, and a phone older than Android 12 has nothing to offer either way.
+ * device it is installed on: the palette comes from the wallpaper, so the app matches Photos and
+ * Messages rather than insisting on its own colour over the top of them. Anyone who would rather
+ * have the app's own can say so, and a phone older than Android 12 has nothing to offer either way.
  */
 @Composable
 private fun phoneScheme(dark: Boolean, dynamic: Boolean, black: Boolean, accent: Accent): ColorScheme {
@@ -274,23 +281,30 @@ fun TMPlayerTheme(content: @Composable () -> Unit) {
     // mode and then corrected a frame later once DataStore answers.
     val systemDark = isSystemInDarkTheme()
     val choice by settings.themeChoice.collectAsState(initial = ThemeChoice.Default)
-    val dynamic by settings.dynamicColour.collectAsState(initial = false)
+    val storedDynamic by settings.dynamicColour.collectAsState(initial = false)
     // The interface size (CP59), for every composition that draws in this theme: the app, and the
     // player's panels and menus. The video surface is a View sized by the player, so it is not.
     val scale by rememberUiScale(settings)
     // The television's cover size (user, 2026-12-06): posters in Home, a chat and a video's page. A phone always reads Normal.
     val cover by rememberCoverSize(settings)
 
+    // Lumina's design work: the look is dark on true black with the mark's yellow, whatever the
+    // system is set to and whatever the viewer stored. The wallpaper's colours would fight the
+    // artwork, so they are off while this flag is on.
+    val design = BuildConfig.UI_MODE
+    val dynamic = !design && storedDynamic
+
     // A television has no system light mode to follow, so "System" there means dark. Light and
     // Dark are the viewer's own answer, on either device: a television in a bright room is real.
-    val dark = choice.isDark(systemDark = systemDark || !touch)
+    val dark = if (design) true else choice.isDark(systemDark = systemDark || !touch)
 
     // One scheme for both devices. The television has no wallpaper to take colours from, but
     // everything else about it is the phone's palette. Pure black is a switch under the theme and
     // applies whenever the app is dark, System on a dark phone included.
     val pureBlack by settings.pureBlack.collectAsState(initial = false)
-    val black = pureBlackGround(choice, pureBlack, systemDark = systemDark || !touch)
-    val accent by settings.accent.collectAsState(initial = Accent.Default)
+    val black = if (design) true else pureBlackGround(choice, pureBlack, systemDark = systemDark || !touch)
+    val storedAccent by settings.accent.collectAsState(initial = Accent.Default)
+    val accent = if (design) Accent.Default else storedAccent
     // The viewer's own colour, the typeface and high contrast (Appearance, REELBOX-PARITY).
     val customAccent by settings.customAccent.collectAsState(initial = null)
     val typeface by settings.typeface.collectAsState(initial = com.tmplayer.data.AppTypeface.Default)
@@ -302,7 +316,8 @@ fun TMPlayerTheme(content: @Composable () -> Unit) {
     val scheme = animateAccentRoles(
         (if (touch) phoneScheme(dark, dynamic, black, accent) else TmSchemes.of(dark, black, accent))
             .let { if (touch && dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) it else it.withCustomAccent(accent, customAccent, dark) }
-            .highContrast(highContrast),
+            .highContrast(highContrast)
+            .let { if (design) it.copy(primary = LuminaYellow, onPrimary = LuminaInk, inversePrimary = LuminaYellow) else it },
     )
 
     // Both themes, always, and the form factor decides only the type scale. Two theme systems are
