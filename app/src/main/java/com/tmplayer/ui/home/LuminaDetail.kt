@@ -1,5 +1,6 @@
 package com.tmplayer.ui.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -35,10 +35,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -89,17 +92,27 @@ private const val OVERSCAN = 1.06f
 
 private val CARD_SHAPE = RoundedCornerShape(14.dp)
 
+/** The button's own shape: a soft card, not a pill. */
+private val BUTTON_SHAPE = RoundedCornerShape(16.dp)
+
 /** The size segment of a TMDB image address, whatever size the API asked for. */
 private val TmdbSize = Regex("/t/p/[^/]+/")
 
 private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original/")
 
 /**
+ * The page's ground, from the work's own colour: the artwork's colour taken most of the way to
+ * black, so the picture can run out into it and the words keep their contrast.
+ */
+private fun groundOf(tint: Color): Color = lerp(tint, Color.Black, 0.84f)
+
+/**
  * One title's page.
  *
- * The artwork takes the head and runs out into the ground under it, the title's own art sits at
- * the foot of it, and the page goes on with what is known about the work: the genres, the way to
- * play it, the year and the rating, the synopsis and, for a show, its seasons and episodes.
+ * The artwork takes the head and runs out, in its own colour, into the ground the page is drawn
+ * on; the title's own art sits at the foot of it. The page goes on with what is known about the
+ * work: the genres, the way to play it, the year and the rating, the synopsis and, for a show, its
+ * seasons and episodes.
  *
  * A film offers Play; a show does not, because a show is watched by its episodes and those are
  * what is pressed. Both offer the list.
@@ -140,18 +153,22 @@ internal fun LuminaDetail(
     }
 
     val art = info?.backdropUrl?.let(::fullSize) ?: info?.posterUrl?.let(::fullSize)
+    val ground = groundOf(spec.tint)
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(ground)
             .verticalScroll(rememberScrollState()),
     ) {
-        // The artwork, the way back over it, and the title's own art at its foot.
+        // The artwork, the way back over it, and the title's own art at its foot. The box cuts its
+        // own edge, so the picture's overscan never shows below it, and the fade ends on the very
+        // colour the page is drawn on, so there is no seam between the two.
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(ART_SHARE)
+                .graphicsLayer { clip = true }
                 .background(spec.tint),
         ) {
             if (art != null) {
@@ -166,17 +183,17 @@ internal fun LuminaDetail(
                     maxWidth = 1080,
                 )
             }
-            // Dark at the top for the way back, and to the ground at the foot.
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.5f),
-                            0.35f to Color.Transparent,
-                            0.62f to Color.Black.copy(alpha = 0.35f),
-                            0.86f to Color.Black.copy(alpha = 0.85f),
-                            1f to Color.Black,
+                            0f to Color.Black.copy(alpha = 0.45f),
+                            0.28f to Color.Transparent,
+                            0.55f to ground.copy(alpha = 0.3f),
+                            0.75f to ground.copy(alpha = 0.78f),
+                            0.9f to ground,
+                            1f to ground,
                         ),
                     ),
             )
@@ -185,7 +202,7 @@ internal fun LuminaDetail(
                 Modifier
                     .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(start = 16.dp, top = 8.dp),
+                    .padding(start = 14.dp, top = 4.dp),
             )
             // The title's art, at the foot of the picture, centred.
             if (logo != null) {
@@ -214,7 +231,7 @@ internal fun LuminaDetail(
             spec.genres,
             color = Color.White.copy(alpha = 0.6f),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-            modifier = Modifier.fillMaxWidth().padding(top = 18.dp).padding(horizontal = 26.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp).padding(horizontal = 26.dp),
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(18.dp))
@@ -229,14 +246,14 @@ internal fun LuminaDetail(
                     Modifier
                         .weight(1f)
                         .height(54.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.88f))
+                        .clip(BUTTON_SHAPE)
+                        .background(Color.White.copy(alpha = 0.9f))
                         .clickable { },
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("▶", color = Color.Black, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp))
-                    Spacer(Modifier.width(10.dp))
+                    PlayGlyph()
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         "Assistir",
                         color = Color.Black,
@@ -248,12 +265,12 @@ internal fun LuminaDetail(
             Box(
                 Modifier
                     .size(54.dp)
-                    .clip(CircleShape)
+                    .clip(BUTTON_SHAPE)
                     .background(Color.White.copy(alpha = 0.16f))
                     .clickable { },
                 contentAlignment = Alignment.Center,
             ) {
-                Text("+", color = Color.White, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp))
+                PlusGlyph()
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -295,7 +312,7 @@ internal fun LuminaDetail(
                 Spacer(Modifier.width(14.dp))
                 Text(
                     "IMDb",
-                    color = Color.White,
+                    color = Color.White.copy(alpha = 0.55f),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
                 )
                 Spacer(Modifier.width(5.dp))
@@ -341,29 +358,12 @@ internal fun LuminaDetail(
 
         // The seasons, and the episodes of the one on show.
         if (spec.kind == TitleKind.Show && spec.seasons > 0) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Temporadas",
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 21.sp),
-                )
-                Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        "Texto",
-                        color = Color.White.copy(alpha = 0.8f),
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                    )
-                }
-            }
+            Text(
+                "Temporadas",
+                color = Color.White,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 21.sp),
+                modifier = Modifier.padding(horizontal = 22.dp),
+            )
             Spacer(Modifier.height(14.dp))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 22.dp),
@@ -431,18 +431,69 @@ internal fun LuminaDetail(
     }
 }
 
-/** The way back, on a soft dark disc so it holds on any picture. */
+/**
+ * The play mark, drawn rather than set in type: a filled triangle whose point sits on the optical
+ * centre, which a font glyph does not give.
+ */
+@Composable
+private fun PlayGlyph() {
+    Canvas(Modifier.size(13.dp)) {
+        val path = Path().apply {
+            moveTo(0f, 0f)
+            lineTo(size.width, size.height / 2f)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(path, Color.Black)
+    }
+}
+
+/** The list mark: two rounded strokes crossing at the middle of their box. */
+@Composable
+private fun PlusGlyph() {
+    Canvas(Modifier.size(17.dp)) {
+        val stroke = 2.6.dp.toPx()
+        drawLine(
+            Color.White,
+            Offset(size.width / 2f, 0f),
+            Offset(size.width / 2f, size.height),
+            stroke,
+            StrokeCap.Round,
+        )
+        drawLine(
+            Color.White,
+            Offset(0f, size.height / 2f),
+            Offset(size.width, size.height / 2f),
+            stroke,
+            StrokeCap.Round,
+        )
+    }
+}
+
+/** The way back: a plain chevron, as the reference draws it, with room around it to be pressed. */
 @Composable
 private fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.35f))
-            .clickable(onClick = onBack),
+        modifier.size(44.dp).clickable(onClick = onBack),
         contentAlignment = Alignment.Center,
     ) {
-        Text("<", color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp))
+        Canvas(Modifier.size(22.dp)) {
+            val stroke = 2.2.dp.toPx()
+            drawLine(
+                Color.White,
+                Offset(size.width * 0.66f, 0f),
+                Offset(size.width * 0.32f, size.height / 2f),
+                stroke,
+                StrokeCap.Round,
+            )
+            drawLine(
+                Color.White,
+                Offset(size.width * 0.32f, size.height / 2f),
+                Offset(size.width * 0.66f, size.height),
+                stroke,
+                StrokeCap.Round,
+            )
+        }
     }
 }
 
