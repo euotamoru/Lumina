@@ -346,8 +346,8 @@ internal fun LuminaDetail(
             }
             Spacer(Modifier.height(28.dp))
 
-            // The seasons, and the episodes of the one on show. The season on show is a weak white
-            // chip; the others are words alone.
+            // The seasons, and the episodes of the one on show. The season on show is a barely
+            // there dark chip with its word in white; the others are grey words alone.
             if (spec.kind == TitleKind.Show && spec.seasons > 0) {
                 Text(
                     "Temporadas",
@@ -378,6 +378,8 @@ internal fun LuminaDetail(
                                 ),
                             )
                         }
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 22.dp),
