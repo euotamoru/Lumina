@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -36,18 +39,22 @@ import androidx.compose.ui.unit.sp
 /** The places the bar leads to. */
 internal enum class LuminaTab { Home, Search, List, Profile }
 
-/** How far the bar sits from the sides, and how tall it is: the room a screen must leave for it. */
-internal val BAR_SIDE = 26.dp
-internal val BAR_HEIGHT = 62.dp
-internal val BAR_ROOM = 104.dp
+/** How far the bar sits from the sides, how tall it is, and the room a screen must leave for it. */
+internal val BAR_SIDE = 14.dp
+internal val BAR_HEIGHT = 74.dp
+internal val BAR_ROOM = 118.dp
 
-private val BarShape = RoundedCornerShape(18.dp)
+private val BarShape = RoundedCornerShape(percent = 50)
+
+/** The grey the resting marks are drawn in: light, but clearly behind the white of the open one. */
+private val Resting = Color(0xFFC9C9C9)
 
 /**
- * The floating bar: frosted glass, a card rather than a pill, four places.
+ * The floating bar: a clear pill of glass, four places, the open one on a lighter plate.
  *
- * The open place is white on a soft light plate; the rest are white at half strength, so the bar
- * reads at a glance and stays out of the way. The profile is the person's own avatar.
+ * The glass is a grey wash with a light rim, a sheen from the top and a shadow under it, so it
+ * reads as a pane over whatever it floats on. Its marks are white when open and grey when not,
+ * and the profile is the person's own avatar.
  */
 @Composable
 internal fun LuminaBar(
@@ -62,17 +69,18 @@ internal fun LuminaBar(
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = BAR_SIDE, vertical = 10.dp)
             .height(BAR_HEIGHT)
+            .shadow(20.dp, BarShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(BarShape)
-            // The glass: a dark wash, a light rim and a faint sheen from the top.
-            .background(Color.Black.copy(alpha = 0.55f))
+            // The glass: a grey wash, a light sheen at the top and a rim all the way round.
+            .background(Color(0xFF9A9A9A).copy(alpha = 0.26f))
             .background(
                 Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = 0.10f),
-                    0.5f to Color.White.copy(alpha = 0.02f),
-                    1f to Color.Transparent,
+                    0f to Color.White.copy(alpha = 0.20f),
+                    0.45f to Color.White.copy(alpha = 0.06f),
+                    1f to Color.White.copy(alpha = 0.12f),
                 ),
             )
-            .border(1.dp, Color.White.copy(alpha = 0.10f), BarShape),
+            .border(1.dp, Color.White.copy(alpha = 0.26f), BarShape),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -86,17 +94,20 @@ internal fun LuminaBar(
             ListGlyph(on)
         }
         BarItem("Perfil", current == LuminaTab.Profile, { onPick(LuminaTab.Profile) }) { on ->
-            Box(Modifier.size(22.dp)) {
-                Avatar(profile, 22.dp)
-                if (!on) {
-                    Box(Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.35f)))
-                }
+            Box(
+                Modifier
+                    .size(27.dp)
+                    .clip(BarShape)
+                    .then(if (on) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), BarShape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Avatar(profile, 24.dp)
             }
         }
     }
 }
 
-/** One place of the bar: its mark and its name, lit when it is the open one. */
+/** One place of the bar: its mark and its name, on a plate when it is the open one. */
 @Composable
 private fun BarItem(
     label: String,
@@ -106,82 +117,95 @@ private fun BarItem(
 ) {
     Column(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (active) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .clip(BarShape)
+            .background(if (active) Color.White.copy(alpha = 0.17f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 15.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(21.dp), contentAlignment = Alignment.Center) { glyph(active) }
-        Spacer(Modifier.height(3.dp))
+        Box(Modifier.size(27.dp), contentAlignment = Alignment.Center) { glyph(active) }
+        Spacer(Modifier.height(4.dp))
         Text(
             label,
-            color = if (active) Color.White else Color.White.copy(alpha = 0.5f),
-            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
+            color = if (active) Color.White else Resting,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 12.sp,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
             ),
         )
     }
 }
 
-private fun ink(active: Boolean) = if (active) Color.White else Color.White.copy(alpha = 0.5f)
+private fun ink(active: Boolean): Color = if (active) Color.White else Resting
 
-/** A house: roof and body, in one stroke. */
+/** A house, filled: the roof over the body. */
 @Composable
 private fun HomeGlyph(active: Boolean) {
-    Canvas(Modifier.size(19.dp)) {
-        val stroke = 1.7.dp.toPx()
+    Canvas(Modifier.size(26.dp)) {
         val roof = Path().apply {
-            moveTo(size.width * 0.1f, size.height * 0.48f)
-            lineTo(size.width * 0.5f, size.height * 0.12f)
-            lineTo(size.width * 0.9f, size.height * 0.48f)
+            moveTo(size.width * 0.5f, size.height * 0.12f)
+            lineTo(size.width * 0.94f, size.height * 0.5f)
+            lineTo(size.width * 0.84f, size.height * 0.5f)
+            lineTo(size.width * 0.84f, size.height * 0.86f)
+            lineTo(size.width * 0.16f, size.height * 0.86f)
+            lineTo(size.width * 0.16f, size.height * 0.5f)
+            lineTo(size.width * 0.06f, size.height * 0.5f)
+            close()
         }
-        drawPath(roof, ink(active), style = Stroke(stroke, cap = StrokeCap.Round))
-        drawRoundRect(
-            ink(active),
-            topLeft = Offset(size.width * 0.22f, size.height * 0.46f),
-            size = Size(size.width * 0.56f, size.height * 0.42f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
-            style = Stroke(stroke, cap = StrokeCap.Round),
-        )
+        drawPath(roof, ink(active))
     }
 }
 
-/** A magnifier: the glass and its handle. */
+/** A magnifier: the glass and its handle, one weight. */
 @Composable
 private fun SearchGlyph(active: Boolean) {
-    Canvas(Modifier.size(19.dp)) {
-        val stroke = 1.7.dp.toPx()
+    Canvas(Modifier.size(26.dp)) {
+        val stroke = 2.1.dp.toPx()
         drawCircle(
             ink(active),
-            radius = size.width * 0.31f,
-            center = Offset(size.width * 0.43f, size.height * 0.43f),
+            radius = size.width * 0.3f,
+            center = Offset(size.width * 0.43f, size.height * 0.42f),
             style = Stroke(stroke),
         )
         drawLine(
             ink(active),
-            Offset(size.width * 0.66f, size.height * 0.66f),
-            Offset(size.width * 0.9f, size.height * 0.9f),
+            Offset(size.width * 0.65f, size.height * 0.64f),
+            Offset(size.width * 0.92f, size.height * 0.9f),
             stroke,
             StrokeCap.Round,
         )
     }
 }
 
-/** A bookmark: the ribbon. */
+/** A shelf: the box with its lid, drawn solid with a cut line under the lid. */
 @Composable
 private fun ListGlyph(active: Boolean) {
-    Canvas(Modifier.size(19.dp)) {
-        val stroke = 1.7.dp.toPx()
-        val ribbon = Path().apply {
-            moveTo(size.width * 0.26f, size.height * 0.12f)
-            lineTo(size.width * 0.74f, size.height * 0.12f)
-            lineTo(size.width * 0.74f, size.height * 0.88f)
-            lineTo(size.width * 0.5f, size.height * 0.68f)
-            lineTo(size.width * 0.26f, size.height * 0.88f)
-            close()
-        }
-        drawPath(ribbon, ink(active), style = Stroke(stroke, cap = StrokeCap.Round))
+    Canvas(Modifier.size(26.dp)) {
+        val stroke = 2.1.dp.toPx()
+        val radius = CornerRadius(3.dp.toPx())
+        // The lid.
+        drawRoundRect(
+            ink(active),
+            topLeft = Offset(size.width * 0.16f, size.height * 0.14f),
+            size = Size(size.width * 0.68f, size.height * 0.2f),
+            cornerRadius = radius,
+            style = Stroke(stroke),
+        )
+        // The body, with the gap under the lid left open.
+        drawRoundRect(
+            ink(active),
+            topLeft = Offset(size.width * 0.16f, size.height * 0.44f),
+            size = Size(size.width * 0.68f, size.height * 0.42f),
+            cornerRadius = radius,
+            style = Stroke(stroke),
+        )
+        // The cut, across the middle of the body.
+        drawLine(
+            ink(active),
+            Offset(size.width * 0.38f, size.height * 0.65f),
+            Offset(size.width * 0.62f, size.height * 0.65f),
+            stroke,
+            StrokeCap.Round,
+        )
     }
 }
