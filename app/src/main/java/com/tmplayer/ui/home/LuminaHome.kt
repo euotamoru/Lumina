@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -33,9 +32,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,7 +64,6 @@ import com.tmplayer.data.MediaItem
 import com.tmplayer.online.MetaQuery
 import com.tmplayer.online.MetaResult
 import com.tmplayer.online.OnlineMetadata
-import com.tmplayer.ui.icons.TmIcons
 import com.tmplayer.ui.online.MetaPicture
 import com.tmplayer.ui.theme.Tone
 import kotlinx.coroutines.delay
@@ -85,47 +80,6 @@ private class Look(
 
 /** What TMDB answered for a row card: its pictures, the wide one first. */
 private class RowLook(val posterUrl: String?, val backdropUrl: String?)
-
-/**
- * The titles the Home is dressed with.
- *
- * Real ones, asked of TMDB by their original names so the match is the title itself and not
- * something near it, then drawn with the names TMDB gives back in the app's language. Nothing of
- * Telegram is involved: this is the design, on its own, before any chat is read.
- */
-private val Seeds = listOf(
-    Spec("Dune: Part Two", "2024", TitleKind.Film, "Ficção científica • Aventura", "2024", Color(0xFF3A2A1C), runtime = "2h 46m", cert = "14", imdb = "8.5"),
-    Spec("Oppenheimer", "2023", TitleKind.Film, "Drama • História", "2023", Color(0xFF241F1B), runtime = "3h 00m", cert = "14", imdb = "8.3"),
-    Spec("Interstellar", "2014", TitleKind.Film, "Ficção científica • Aventura", "2014", Color(0xFF1B2430), runtime = "2h 49m", cert = "12", imdb = "8.7"),
-    Spec("The Batman", "2022", TitleKind.Film, "Ação • Crime", "2022", Color(0xFF301A1A), runtime = "2h 56m", cert = "14", imdb = "7.8"),
-    Spec("Blade Runner 2049", "2017", TitleKind.Film, "Ficção científica • Drama", "2017", Color(0xFF2A2113), runtime = "2h 44m", cert = "14", imdb = "8.0"),
-)
-
-/** Half-watched shows, for the row under the highlights. */
-private val Watching = listOf(
-    Spec("Severance", "2022", TitleKind.Show, "Drama • Mistério", "T1 E7 • Episódio 7", Color(0xFF1B2430), cert = "14", imdb = "8.7", seasons = 2),
-    Spec("Dark", "2017", TitleKind.Show, "Mistério • Ficção científica", "T2 E3 • Episódio 3", Color(0xFF241F1B), cert = "16", imdb = "8.7", seasons = 3),
-    Spec("The Bear", "2022", TitleKind.Show, "Drama • Comédia", "T2 E4 • Episódio 4", Color(0xFF3A2213), cert = "16", imdb = "8.6", seasons = 3),
-    Spec("Andor", "2022", TitleKind.Show, "Ficção científica • Drama", "T1 E5 • Episódio 5", Color(0xFF2A2113), cert = "14", imdb = "8.4", seasons = 2),
-)
-
-/** The Films row. */
-private val Films = listOf(
-    Spec("The Nice Guys", "2016", TitleKind.Film, "Comédia • Crime", "2016", Color(0xFF301A1A), runtime = "1h 56m", cert = "14", imdb = "7.4"),
-    Spec("Sicario", "2015", TitleKind.Film, "Suspense • Ação", "2015", Color(0xFF241C22), runtime = "2h 01m", cert = "16", imdb = "7.6"),
-    Spec("Prisoners", "2013", TitleKind.Film, "Suspense • Drama", "2013", Color(0xFF1F2A2C), runtime = "2h 33m", cert = "14", imdb = "8.1"),
-    Spec("Nightcrawler", "2014", TitleKind.Film, "Suspense • Crime", "2014", Color(0xFF2A2113), runtime = "1h 57m", cert = "14", imdb = "7.8"),
-    Spec("Gone Girl", "2014", TitleKind.Film, "Suspense • Drama", "2014", Color(0xFF3A2A1C), runtime = "2h 29m", cert = "14", imdb = "8.1"),
-)
-
-/** The Séries row. */
-private val Series = listOf(
-    Spec("Chernobyl", "2019", TitleKind.Show, "Drama • História", "2019", Color(0xFF241F1B), cert = "16", imdb = "9.4", seasons = 1),
-    Spec("Severance", "2022", TitleKind.Show, "Drama • Mistério", "2022", Color(0xFF1B2430), cert = "14", imdb = "8.7", seasons = 2),
-    Spec("Dark", "2017", TitleKind.Show, "Mistério • Ficção científica", "2017", Color(0xFF301A1A), cert = "16", imdb = "8.7", seasons = 3),
-    Spec("The Bear", "2022", TitleKind.Show, "Drama • Comédia", "2022", Color(0xFF3A2213), cert = "16", imdb = "8.6", seasons = 3),
-    Spec("Andor", "2022", TitleKind.Show, "Ficção científica • Drama", "2022", Color(0xFF1F2A2C), cert = "14", imdb = "8.4", seasons = 2),
-)
 
 /** How long a page rests in the middle before the next one comes to take its place. */
 private const val CAROUSEL_REST_MS = 4_500L
@@ -165,36 +119,14 @@ private const val POSTER_OVERSCAN = 1.06f
 /** The size segment of a TMDB image address, whatever size the API asked for. */
 private val TmdbSize = Regex("/t/p/[^/]+/")
 
-/**
- * The same address at the largest size TMDB holds.
- *
- * The API hands out posters and logos at a thumbnail's width, which a phone screen then stretches
- * and softens. The address names its own size, so it is the address that is changed, not the
- * picture: the same art, at the resolution it was uploaded in.
- */
 private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original/")
 
 /**
- * Lumina's Home: the wordmark and a search, then the highlights, then the rows.
+ * Lumina's Home, and the three pages beside it.
  *
- * A highlight is a poster shaped card: the artwork is the card, bleeding to every edge, under a
- * foot that darkens towards the bottom so the words hold. The words are the title's own art and,
- * beneath it, its genre and year; a title without art falls back to its name. Behind the cards is
- * the current one's own poster, far faded and out of focus, so the page takes the work's colour and
- * changes with it as the pages turn.
- *
- * That colour belongs to the row alone: it fills the top of the page and runs out to black below
- * the dots, and everything under it is black ground.
- *
- * The head is fixed: it sits over the page on its own ground, which fades to nothing a little below
- * it, so the rows pass under it while the wordmark and the search stay put. Its ground only comes
- * on once the page has been scrolled away from the top, so the opening is the picture alone. At its
- * end is the open profile's avatar, and under it the way to change that profile or to leave it.
- *
- * A card opens the title's own page, which lies over the Home and closes back onto it.
- *
- * [rows] and [onPlay] are kept for the wiring that comes after the design; the screen itself draws
- * its own titles, looked up on TMDB, and the page's Play is not wired yet.
+ * The head is fixed and holds the wordmark alone; the way around is the bar at the foot, which
+ * floats over every page. The Home draws its highlights and rows under that head, and a card
+ * opens the title's own page over everything.
  */
 @Composable
 fun LuminaHome(
@@ -209,11 +141,9 @@ fun LuminaHome(
     val activeId by LuminaProfiles.active.collectAsState()
     val open = profiles.firstOrNull { it.id == activeId }
 
-    // The profile page being changed: null is nothing open, and a profile without an id is a new
-    // one. Held here so the picker, the page and the Home are one screen's states.
+    var tab by remember { mutableStateOf(LuminaTab.Home) }
     var editing by remember { mutableStateOf<LuminaProfile?>(null) }
     var creating by remember { mutableStateOf(false) }
-    // The title whose page is open over the Home.
     var detail by remember { mutableStateOf<Spec?>(null) }
 
     val editTarget = if (creating) null else editing
@@ -256,18 +186,32 @@ fun LuminaHome(
     }
 
     Box(Modifier.fillMaxSize()) {
-        Home(
+        when (tab) {
+            LuminaTab.Home -> Home(
+                onOpenTitle = { detail = it },
+                modifier = modifier,
+            )
+            LuminaTab.Search -> LuminaSearch(onOpen = { detail = it })
+            LuminaTab.List -> LuminaList(onOpen = { detail = it })
+            LuminaTab.Profile -> LuminaProfileTab(
+                profile = open,
+                profileCount = profiles.size,
+                onEdit = { editing = open },
+                onSwitch = { LuminaProfiles.setActive(context, null) },
+            )
+        }
+
+        LuminaBar(
+            current = tab,
             profile = open,
-            onEditProfile = { editing = open },
-            onLeave = { LuminaProfiles.setActive(context, null) },
-            onOpenSearch = onOpenSearch,
-            onOpenTitle = { detail = it },
-            modifier = modifier,
+            onPick = { tab = it },
+            modifier = Modifier.align(Alignment.BottomCenter),
         )
+
         detail?.let { shown ->
             LuminaDetail(
                 spec = shown,
-                related = (Seeds + Films + Series).filter { it.title != shown.title }.distinctBy { it.title }.take(6),
+                related = LuminaAll.filter { it.title != shown.title }.take(6),
                 onBack = { detail = null },
                 onOpenRelated = { detail = it },
             )
@@ -275,37 +219,28 @@ fun LuminaHome(
     }
 }
 
-/** The Home itself, for the profile that is open. */
+/** The Home itself. */
 @Composable
 private fun Home(
-    profile: LuminaProfile,
-    onEditProfile: () -> Unit,
-    onLeave: () -> Unit,
-    onOpenSearch: () -> Unit,
     onOpenTitle: (Spec) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val looks = rememberLooks()
-    val count = Seeds.size
-    // A page count without end, opened in the middle so there is a card on either side from the
-    // first frame and the row never runs out at its ends.
+    val count = LuminaFeatured.size
     val pager = rememberPagerState(
         initialPage = endlessStart(count),
         pageCount = { Int.MAX_VALUE },
     )
     val at = pager.currentPage % count
-    val current = Seeds.getOrNull(at)
+    val current = LuminaFeatured.getOrNull(at)
     val currentLook = looks.getOrNull(at)
-    // The page's own picture: the poster once there is one, and never a hole before it.
     val ambient = currentLook?.posterUrl
 
-    val watchingLooks = rememberRowLooks(Watching)
-    val filmLooks = rememberRowLooks(Films)
-    val seriesLooks = rememberRowLooks(Series)
+    val watchingLooks = rememberRowLooks(LuminaWatching)
+    val filmLooks = rememberRowLooks(LuminaFilms)
+    val seriesLooks = rememberRowLooks(LuminaSeries)
 
     val scroll = rememberScrollState()
-    // The head's ground comes on with the first pixel of scrolling and goes at the top again, so
-    // the opening frame is the picture and nothing else.
     val scrolled by remember { derivedStateOf { scroll.value > 0 } }
     val headScrim by animateFloatAsState(
         targetValue = if (scrolled) 1f else 0f,
@@ -313,8 +248,6 @@ private fun Home(
         label = "headScrim",
     )
 
-    // The page moving on by itself, once it has rested. Keyed on where it settled, so a hand on
-    // the row pushes the wait back rather than being overrun by it.
     LaunchedEffect(pager.settledPage) {
         delay(CAROUSEL_REST_MS)
         pager.animateScrollToPage(
@@ -325,8 +258,6 @@ private fun Home(
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            // The head and the row, on the work's own colour. Everything below this block is
-            // plain black: the colour is the row's, and it ends with the row.
             Box(Modifier.fillMaxWidth()) {
                 if (current != null) {
                     Box(Modifier.matchParentSize().background(current.tint)) {
@@ -337,7 +268,6 @@ private fun Home(
                                 maxWidth = 420,
                             )
                         }
-                        // Dark at the top for the head, and to black at the foot of the block.
                         Box(
                             Modifier
                                 .fillMaxSize()
@@ -354,7 +284,6 @@ private fun Home(
                 }
 
                 Column(Modifier.fillMaxWidth()) {
-                    // The room the fixed head takes, and the air under it.
                     Spacer(Modifier.height(HEAD_CLEAR).windowInsetsPadding(WindowInsets.statusBars))
                     Spacer(Modifier.height(HEAD_AIR))
 
@@ -363,11 +292,8 @@ private fun Home(
                         contentPadding = PaddingValues(horizontal = SIDE_ROOM),
                         pageSpacing = PAGE_GAP,
                     ) { page ->
-                        val seed = Seeds.getOrNull(page % count)
+                        val seed = LuminaFeatured.getOrNull(page % count)
                         if (seed != null) {
-                            // How far this card stands from the middle, following the finger: 0
-                            // in the centre, 1 a whole page away. It is what makes the stair, and
-                            // what makes it climb and fall smoothly rather than snap.
                             val away = ((pager.currentPage - page) + pager.currentPageOffsetFraction)
                                 .absoluteValue
                                 .coerceIn(0f, 1f)
@@ -385,55 +311,49 @@ private fun Home(
                     }
                     Spacer(Modifier.height(18.dp))
                     Dots(at, count)
-                    // The colour running out, past the dots.
                     Spacer(Modifier.height(AMBIENT_TAIL))
                 }
             }
 
-            // Watching: wide cards, the episode under each.
             SectionHeader("Continuar assistindo")
             Spacer(Modifier.height(14.dp))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(Watching.size) { index ->
-                    WatchingRowCard(Watching[index], watchingLooks.getOrNull(index), onClick = { onOpenTitle(Watching[index]) })
+                items(LuminaWatching.size) { index ->
+                    WatchingRowCard(LuminaWatching[index], watchingLooks.getOrNull(index), onClick = { onOpenTitle(LuminaWatching[index]) })
                 }
             }
             Spacer(Modifier.height(34.dp))
 
-            // Films: posters, the name and the year under each.
             SectionHeader("Filmes")
             Spacer(Modifier.height(14.dp))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(Films.size) { index ->
-                    PosterRowCard(Films[index], filmLooks.getOrNull(index), onClick = { onOpenTitle(Films[index]) })
+                items(LuminaFilms.size) { index ->
+                    PosterRowCard(LuminaFilms[index], filmLooks.getOrNull(index), onClick = { onOpenTitle(LuminaFilms[index]) })
                 }
             }
             Spacer(Modifier.height(34.dp))
 
-            // Séries: the same model as Films.
             SectionHeader("Séries")
             Spacer(Modifier.height(14.dp))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(Series.size) { index ->
-                    PosterRowCard(Series[index], seriesLooks.getOrNull(index), onClick = { onOpenTitle(Series[index]) })
+                items(LuminaSeries.size) { index ->
+                    PosterRowCard(LuminaSeries[index], seriesLooks.getOrNull(index), onClick = { onOpenTitle(LuminaSeries[index]) })
                 }
             }
 
-            Spacer(Modifier.height(40.dp))
-            Spacer(Modifier.height(40.dp).windowInsetsPadding(WindowInsets.navigationBars))
+            Spacer(Modifier.height(BAR_ROOM))
+            Spacer(Modifier.height(20.dp).windowInsetsPadding(WindowInsets.navigationBars))
         }
 
-        // The head's ground, over the page, in step with the scroll: nothing at the top, its
-        // black once the page has moved, so the rows pass under without running into the wordmark.
         Box(
             Modifier
                 .fillMaxWidth()
@@ -448,36 +368,38 @@ private fun Home(
                 )
                 .windowInsetsPadding(WindowInsets.statusBars),
         )
-        Head(profile, onOpenSearch, onEditProfile, onLeave)
+        // The head: the wordmark alone. The way around is the bar.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = 22.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                painterResource(R.drawable.lumina_wordmark),
+                contentDescription = "Lumina",
+                modifier = Modifier.height(24.dp).width(96.dp),
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.CenterStart,
+            )
+        }
     }
 }
 
-/**
- * The page the row opens on: the middle of a count without end, brought down to the middle title,
- * so the first card drawn is the one in the centre and there is one to each side.
- */
 private fun endlessStart(count: Int): Int {
     val middle = Int.MAX_VALUE / 2
     return middle - (middle % count) + count / 2
 }
 
-/**
- * The lookups for the highlights, one seed at a time, in the order they are drawn.
- *
- * Posters and overviews are turned on first: the lookups are refused while that switch is off, and
- * this screen is not the place to ask the viewer to find it. One at a time rather than all at
- * once, so the first card is dressed before the last has been asked for. The title's own art is
- * asked for after the match, since it is the match that names it. Both pictures are taken at full
- * size: a poster drawn a card wide on a phone is a large picture, and the API's thumbnails are not.
- */
 @Composable
 private fun rememberLooks(): List<Look?> {
     val online = OnlineMetadata.current
-    val looks = remember { mutableStateListOf<Look?>().apply { repeat(Seeds.size) { add(null) } } }
+    val looks = remember { mutableStateListOf<Look?>().apply { repeat(LuminaFeatured.size) { add(null) } } }
     LaunchedEffect(online) {
         if (online == null) return@LaunchedEffect
         runCatching { online.setEnabled(true) }
-        Seeds.forEachIndexed { index, seed ->
+        LuminaFeatured.forEachIndexed { index, seed ->
             val found = runCatching { online.lookup(MetaQuery(seed.title, seed.year.toIntOrNull())) }
                 .getOrNull() as? MetaResult.Found ?: return@forEachIndexed
             val info = found.info
@@ -493,7 +415,6 @@ private fun rememberLooks(): List<Look?> {
     return looks
 }
 
-/** The pictures for one row of cards, the same way as the highlights and one at a time. */
 @Composable
 private fun rememberRowLooks(items: List<Spec>): List<RowLook?> {
     val online = OnlineMetadata.current
@@ -514,74 +435,6 @@ private fun rememberRowLooks(items: List<Spec>): List<RowLook?> {
     return looks
 }
 
-/**
- * The fixed head: the wordmark at the start, the search at the end and the open profile's avatar
- * after it. The avatar holds its own menu: change the profile, or leave it.
- */
-@Composable
-private fun Head(
-    profile: LuminaProfile,
-    onOpenSearch: () -> Unit,
-    onEditProfile: () -> Unit,
-    onLeave: () -> Unit,
-) {
-    var menu by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 22.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(
-            painterResource(R.drawable.lumina_wordmark),
-            contentDescription = "Lumina",
-            modifier = Modifier.height(24.dp).width(96.dp),
-            contentScale = ContentScale.Fit,
-            alignment = Alignment.CenterStart,
-        )
-        Spacer(Modifier.weight(1f))
-        HeadButton(onOpenSearch) {
-            Icon(TmIcons.Search, contentDescription = "Buscar", tint = Color.White, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Box {
-            Box(Modifier.clip(CircleShape).clickable { menu = true }) {
-                Avatar(profile, 34.dp)
-            }
-            DropdownMenu(
-                expanded = menu,
-                onDismissRequest = { menu = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Editar perfil") },
-                    onClick = {
-                        menu = false
-                        onEditProfile()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("Sair") },
-                    onClick = {
-                        menu = false
-                        onLeave()
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** One round button of the head. */
-@Composable
-private fun HeadButton(onClick: () -> Unit, content: @Composable () -> Unit) {
-    Box(
-        Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { content() }
-}
-
-/** A section's name, and the way to all of it at the end of the line. */
 @Composable
 private fun SectionHeader(title: String) {
     Row(
@@ -603,11 +456,6 @@ private fun SectionHeader(title: String) {
     }
 }
 
-/**
- * One card of the watching row: a wide picture, the title under it and the episode beneath that.
- * The picture is the work's backdrop, which is the shape a still is, and its poster when it has
- * no backdrop.
- */
 @Composable
 private fun WatchingRowCard(seed: Spec, look: RowLook?, onClick: () -> Unit) {
     Column(Modifier.width(230.dp)) {
@@ -655,7 +503,6 @@ private fun WatchingRowCard(seed: Spec, look: RowLook?, onClick: () -> Unit) {
     }
 }
 
-/** One poster of the Films and Séries rows: the artwork, the name under it and the year beneath. */
 @Composable
 private fun PosterRowCard(seed: Spec, look: RowLook?, onClick: () -> Unit) {
     Column(Modifier.width(126.dp)) {
@@ -702,18 +549,6 @@ private fun PosterRowCard(seed: Spec, look: RowLook?, onClick: () -> Unit) {
     }
 }
 
-/**
- * One highlight: the poster is the card, edge to edge, under a foot that darkens towards the
- * bottom so the words hold on any picture. The words are the title's own art, centred and low, and
- * beneath it its genre and year; until the art arrives, and for a title without one, the name is
- * written instead.
- *
- * The card is drawn from the seed alone until TMDB answers, and from the answer when it does, so
- * the row is never a row of holes and the words are never invented by the lookup.
- *
- * Its shape is cut in the card's own layer rather than with a clip on the modifier: a layer cuts
- * on the drawing itself, and the hairline a clipped edge leaves along the curve goes with it.
- */
 @Composable
 private fun HighlightCard(seed: Spec, look: Look?, onClick: () -> Unit) {
     Box(
@@ -727,7 +562,6 @@ private fun HighlightCard(seed: Spec, look: Look?, onClick: () -> Unit) {
             .background(seed.tint)
             .clickable(onClick = onClick),
     ) {
-        // The artwork: the whole card, cropped to it, a hair over so the cut never shows its edge.
         if (look?.posterUrl != null) {
             MetaPicture(
                 look.posterUrl,
@@ -740,7 +574,6 @@ private fun HighlightCard(seed: Spec, look: Look?, onClick: () -> Unit) {
                 maxWidth = 1080,
             )
         }
-        // The foot's shade: nothing at the top, black by the words, so they read on any picture.
         Box(
             Modifier
                 .fillMaxWidth()
@@ -763,8 +596,6 @@ private fun HighlightCard(seed: Spec, look: Look?, onClick: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (look?.logoUrl != null) {
-                // The title as its own artwork, the way the poster writes it. Fitted, never
-                // cropped: a logo cut at its edges reads as a typo.
                 MetaPicture(
                     look.logoUrl,
                     Modifier.fillMaxWidth(0.72f).aspectRatio(3.4f),
@@ -792,12 +623,6 @@ private fun HighlightCard(seed: Spec, look: Look?, onClick: () -> Unit) {
     }
 }
 
-/**
- * The page indicator: the current page a short white bar, the rest round dots.
- *
- * A dot grows into the bar and back as the row moves, rather than the pair swapping places in one
- * step, so the mark travels with the card instead of blinking after it.
- */
 @Composable
 private fun Dots(current: Int, count: Int) {
     Row(
