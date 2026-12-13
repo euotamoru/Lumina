@@ -364,22 +364,20 @@ internal fun LuminaDetail(
                         val on = number == season
                         Box(
                             Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (on) Color.White.copy(alpha = 0.66f) else Color.Transparent)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (on) Color.White.copy(alpha = 0.08f) else Color.Transparent)
                                 .clickable { season = number }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
                         ) {
                             Text(
                                 "Temporada $number",
-                                color = if (on) Color.Black.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.75f),
+                                color = if (on) Color.White else Color.White.copy(alpha = 0.45f),
                                 style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 14.sp,
                                 ),
                             )
                         }
-                    }
-                }
                 Spacer(Modifier.height(16.dp))
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 22.dp),
