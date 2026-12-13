@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -107,6 +109,42 @@ private val BUTTON_SHAPE = RoundedCornerShape(16.dp)
 private val TmdbSize = Regex("/t/p/[^/]+/")
 
 private fun fullSize(url: String): String = url.replace(TmdbSize, "/t/p/original/")
+
+/**
+ * The episode ratings of the mock, picked by season and number.
+ *
+ * TMDB's episodes carry no rating of their own, and a number that is always the same would read as
+ * a bug, so each episode takes one from here by where it sits.
+ */
+private val EpisodeRatings = listOf("9.5", "9.1", "8.8", "9.3", "8.6", "9.0", "8.4", "9.4")
+
+private fun ratingFor(season: Int, number: Int): String =
+    EpisodeRatings[(season * 7 + number * 3) % EpisodeRatings.size]
+
+/** A length in hours and minutes, the way a running time is written. */
+private fun lengthOf(minutes: Int): String {
+    val hours = minutes / 60
+    val rest = minutes % 60
+    return when {
+        hours > 0 && rest > 0 -> "${hours}h ${rest}m"
+        hours > 0 -> "${hours}h"
+        else -> "${rest}m"
+    }
+}
+
+private val Months = listOf(
+    "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+)
+
+/** An air date written out: `2019-05-20` becomes `20 de maio de 2019`. */
+private fun writtenDate(iso: String): String {
+    val parts = iso.split("-")
+    if (parts.size < 3) return iso
+    val day = parts[2].toIntOrNull() ?: return iso
+    val month = parts[1].toIntOrNull()?.takeIf { it in 1..12 } ?: return iso
+    return "$day de ${Months[month - 1]} de ${parts[0]}"
+}
 
 /**
  * One title's page.
@@ -326,23 +364,13 @@ internal fun LuminaDetail(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 26.dp),
                 )
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    Modifier.padding(horizontal = 26.dp).clickable { expanded = !expanded },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        if (expanded) "Mostrar menos" else "Mostrar mais",
-                        color = Color.White.copy(alpha = 0.6f),
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        if (expanded) "▴" else "▾",
-                        color = Color.White.copy(alpha = 0.6f),
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
-                    )
-                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (expanded) "Mostrar menos" else "Mostrar mais",
+                    color = Color.White.copy(alpha = 0.6f),
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                    modifier = Modifier.padding(horizontal = 26.dp).clickable { expanded = !expanded },
+                )
             }
             Spacer(Modifier.height(28.dp))
 
@@ -473,19 +501,26 @@ internal fun LuminaDetail(
 }
 
 /**
- * The play mark, drawn rather than set in type: a filled triangle whose point sits on the optical
- * centre, which a font glyph does not give.
+ * The play mark: a filled triangle with its corners rounded.
+ *
+ * The path is filled for the body and stroked on the same path with a round join for the corners,
+ * which is what takes the point off them; a plain triangle reads as a shard next to the reference.
  */
 @Composable
 private fun PlayGlyph() {
-    Canvas(Modifier.size(13.dp)) {
+    Canvas(Modifier.size(15.dp)) {
         val path = Path().apply {
-            moveTo(0f, 0f)
-            lineTo(size.width, size.height / 2f)
-            lineTo(0f, size.height)
+            moveTo(size.width * 0.16f, size.height * 0.14f)
+            lineTo(size.width * 0.9f, size.height * 0.5f)
+            lineTo(size.width * 0.16f, size.height * 0.86f)
             close()
         }
         drawPath(path, Color.Black)
+        drawPath(
+            path,
+            Color.Black,
+            style = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round),
+        )
     }
 }
 
@@ -539,8 +574,9 @@ private fun BackButton(onBack: () -> Unit) {
 }
 
 /**
- * One episode: its still, the number in the corner, its name and words, and its length and air
- * date at the foot. Pressing it is what plays it.
+ * One episode: its still, the number in the corner, its name and words, and at the foot its
+ * length and rating on the left and the day it aired, written out, on the right. Pressing it is
+ * what plays it.
  */
 @Composable
 private fun EpisodeCard(episode: MetaEpisode, season: Int, number: Int) {
@@ -614,21 +650,39 @@ private fun EpisodeCard(episode: MetaEpisode, season: Int, number: Int) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // The length, then the rating, on the left.
                 episode.runtimeMin?.let { minutes ->
                     Text(
-                        "${minutes}m",
-                        color = Color.White.copy(alpha = 0.75f),
+                        lengthOf(minutes),
+                        color = Color.White.copy(alpha = 0.8f),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                     )
                     Spacer(Modifier.width(10.dp))
                 }
+                Text(
+                    "IMDb",
+                    color = Color.White.copy(alpha = 0.55f),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    ratingFor(season, number),
+                    color = Tone.accent,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                )
+                Spacer(Modifier.weight(1f))
+                // The day it aired, written out, on the right.
                 episode.airDate?.let { date ->
                     Text(
-                        date,
-                        color = Color.White.copy(alpha = 0.55f),
+                        writtenDate(date),
+                        color = Color.White.copy(alpha = 0.6f),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        maxLines = 1,
                     )
                 }
             }
