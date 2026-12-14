@@ -27,7 +27,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -35,6 +34,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.materials.HazeMaterials
 
 /** The places the bar leads to. */
 internal enum class LuminaTab { Home, Search, List, Profile }
@@ -47,19 +49,21 @@ internal val BAR_ROOM = 118.dp
 private val BarShape = RoundedCornerShape(percent = 50)
 
 /** The grey the resting marks are drawn in: light, but clearly behind the white of the open one. */
-private val Resting = Color(0xFFC9C9C9)
+private val Resting = Color(0xFFD2D2D2)
 
 /**
  * The floating bar: a clear pill of glass, four places, the open one on a lighter plate.
  *
- * The glass is a grey wash with a light rim, a sheen from the top and a shadow under it, so it
- * reads as a pane over whatever it floats on. Its marks are white when open and grey when not,
- * and the profile is the person's own avatar.
+ * The glass is real frost: [haze] holds the content under the bar, and the bar blurs it where it
+ * lies, so what passes beneath comes through as a soft smear of colour rather than a sharp
+ * picture. Over that sit a light rim, a sheen and a shadow, and the marks themselves: white on
+ * the open place, grey on the others, with the person's own avatar at the end.
  */
 @Composable
 internal fun LuminaBar(
     current: LuminaTab,
     profile: LuminaProfile,
+    haze: HazeState,
     onPick: (LuminaTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -69,18 +73,12 @@ internal fun LuminaBar(
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = BAR_SIDE, vertical = 10.dp)
             .height(BAR_HEIGHT)
-            .shadow(20.dp, BarShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            .shadow(22.dp, BarShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(BarShape)
-            // The glass: a grey wash, a light sheen at the top and a rim all the way round.
-            .background(Color(0xFF9A9A9A).copy(alpha = 0.26f))
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = 0.20f),
-                    0.45f to Color.White.copy(alpha = 0.06f),
-                    1f to Color.White.copy(alpha = 0.12f),
-                ),
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.26f), BarShape),
+            // The frost itself, and a thin white wash over it for the glass's body.
+            .hazeEffect(state = haze, style = HazeMaterials.thin())
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(1.dp, Color.White.copy(alpha = 0.30f), BarShape),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -118,7 +116,7 @@ private fun BarItem(
     Column(
         Modifier
             .clip(BarShape)
-            .background(if (active) Color.White.copy(alpha = 0.17f) else Color.Transparent)
+            .background(if (active) Color.White.copy(alpha = 0.20f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -130,7 +128,7 @@ private fun BarItem(
             color = if (active) Color.White else Resting,
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = 12.sp,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             ),
         )
     }
@@ -177,13 +175,12 @@ private fun SearchGlyph(active: Boolean) {
     }
 }
 
-/** A shelf: the box with its lid, drawn solid with a cut line under the lid. */
+/** A shelf: the box with its lid, and the cut under the lid. */
 @Composable
 private fun ListGlyph(active: Boolean) {
     Canvas(Modifier.size(26.dp)) {
         val stroke = 2.1.dp.toPx()
         val radius = CornerRadius(3.dp.toPx())
-        // The lid.
         drawRoundRect(
             ink(active),
             topLeft = Offset(size.width * 0.16f, size.height * 0.14f),
@@ -191,7 +188,6 @@ private fun ListGlyph(active: Boolean) {
             cornerRadius = radius,
             style = Stroke(stroke),
         )
-        // The body, with the gap under the lid left open.
         drawRoundRect(
             ink(active),
             topLeft = Offset(size.width * 0.16f, size.height * 0.44f),
@@ -199,7 +195,6 @@ private fun ListGlyph(active: Boolean) {
             cornerRadius = radius,
             style = Stroke(stroke),
         )
-        // The cut, across the middle of the body.
         drawLine(
             ink(active),
             Offset(size.width * 0.38f, size.height * 0.65f),
