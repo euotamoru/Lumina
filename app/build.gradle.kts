@@ -492,6 +492,7 @@ dependencies {
     // thumbnails, the QR code, back handling and the device form. Built against the same BOM.
     implementation(project(":ui"))
 
+    implementation("dev.chrisbanes.haze:haze:1.+")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
